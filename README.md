@@ -89,6 +89,11 @@ Per the hand-off, the orange set is itself a recoloured stand-in until the real 
 
 ## Home
 
+- **Background.** Two faint future-retro layers behind the masthead and folders
+  (`.view--home::before` / `::after` in `app/globals.css`): a blueprint dot grid with drafting
+  lines every fifth dot, and a sunburst of thin rays from the "pop" logo that fades out before the
+  folders. The sunburst follows the logo when the masthead trims and scales on short windows, and
+  both fade with the masthead when a folder is picked.
 - **The stack.** The front folder is `BLOGS[0]`. The Figma hover: the picked card lifts 57.71,
   any card in front of it drops 76.29. Two CSS rules do it for any number of cards.
 - **Hover art.** Cards keep their default art on hover and just lift. The hover composites

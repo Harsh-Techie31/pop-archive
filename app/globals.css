@@ -36,7 +36,41 @@ a{color:inherit;text-decoration:none;}
   overflow:hidden;
   display:flex;
   flex-direction:column;
+  isolation:isolate;          /* the background layers sit behind everything in it */
+  /* the "pop" logo's centre, following the masthead's trim and scale (lib/fit.ts) */
+  --sun-y:calc((183.6px - var(--mshift) * 1px) * var(--mk) * var(--s));
 }
+
+/* Future-retro background, behind the masthead and the folders.
+   ::before — blueprint: a fine dot grid on drafting-paper lines every fifth dot,
+   in a pale blueprint blue, faint enough to read as texture.
+   ::after  — sunburst: thin rays turning out from the "pop" logo, fading off
+   with distance so they glow round the masthead and are gone by the folders. */
+.view--home::before,
+.view--home::after{
+  content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;
+  transition:opacity .2s linear;
+}
+.view--home::before{
+  background-image:
+    radial-gradient(circle, rgba(140,170,255,.26) 1.1px, transparent 1.5px),
+    linear-gradient(rgba(140,170,255,.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(140,170,255,.055) 1px, transparent 1px);
+  background-size:
+    calc(28px * var(--s)) calc(28px * var(--s)),
+    calc(140px * var(--s)) calc(140px * var(--s)),
+    calc(140px * var(--s)) calc(140px * var(--s));
+  background-position:50% 0;
+}
+.view--home::after{
+  background:repeating-conic-gradient(from 0deg at 50% var(--sun-y),
+    rgba(255,255,255,.05) 0 3deg, transparent 3deg 10deg);
+  -webkit-mask-image:radial-gradient(circle at 50% var(--sun-y), #000 calc(90px * var(--s)), transparent calc(820px * var(--s)));
+          mask-image:radial-gradient(circle at 50% var(--sun-y), #000 calc(90px * var(--s)), transparent calc(820px * var(--s)));
+}
+/* on a pick they fade with the masthead, so they never sit over the article */
+.view--home.is-leaving::before,
+.view--home.is-leaving::after{opacity:0;}
 .view--home .masthead{transition:opacity .2s linear;}
 /* On a pick the home page is copied as it stands and floated over the reader
    (components/HomeView.tsx) while the folders that weren't picked leave; the
