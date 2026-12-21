@@ -1,10 +1,23 @@
 /* plain <img>: the art is positioned in % of the card, not sized by next/image */
 import type { StickerSpot } from '@/lib/content';
-import { ART_BOX, CARD_H, CARD_W, cardArt } from '@/lib/art';
+import { ART_BOX, CARD_H, CARD_W, cardArt, coverFlatBox } from '@/lib/art';
+import Stitch, { CoverStitch } from './Stitch';
+
+/* where an export's canvas sits on the card box — the stitch overlay is laid
+   out from the same numbers, so it lands on the artwork to the pixel rather
+   than on the card box, which is 0.04% smaller */
+export function artBoxStyle(src: string) {
+  const [cw, ch, ox, oy] = ART_BOX[src];
+  return {
+    left: `${((-ox / CARD_W) * 100).toFixed(4)}%`,
+    top: `${((-oy / CARD_H) * 100).toFixed(4)}%`,
+    width: `${((cw / CARD_W) * 100).toFixed(4)}%`,
+    height: `${((ch / CARD_H) * 100).toFixed(4)}%`,
+  };
+}
 
 /* one export, placed so its panel lands exactly on the card box */
 export function ArtImg({ src, className = '' }: { src: string; className?: string }) {
-  const [cw, ch, ox, oy] = ART_BOX[src];
   return (
     <img
       className={`folder__art ${className}`.trim()}
@@ -12,25 +25,59 @@ export function ArtImg({ src, className = '' }: { src: string; className?: strin
       alt=""
       aria-hidden="true"
       draggable={false}
-      style={{
-        left: `${((-ox / CARD_W) * 100).toFixed(4)}%`,
-        top: `${((-oy / CARD_H) * 100).toFixed(4)}%`,
-        width: `${((cw / CARD_W) * 100).toFixed(4)}%`,
-        height: `${((ch / CARD_H) * 100).toFixed(4)}%`,
-      }}
+      style={artBoxStyle(src)}
     />
   );
 }
 
 /* a card's two pictures: the closed folder, and the one opened a little,
-   which cross-fades in on hover */
+   which cross-fades in on hover, with the dashed border drawn over them.
+
+   The border is components/Stitch.tsx and NOT the one the exports came with.
+   Each panel export carried its own: a <g opacity="0.4"> holding a soft-light
+   blurred copy and a crisp drop-shadowed one. Drawing this overlay on top of
+   that put two dashed strokes a hair apart, which read as one soft, blurred
+   border — so that group has been taken out of the three panel SVGs (the copy
+   inside their grain mask stays, or the texture loses its edge).
+
+   Having it here rather than in the file is what makes it tunable: the weight
+   is pinned to real px with non-scaling-stroke, and the colours, the layer blur
+   and the drop shadow are the --stitch-* variables, which are Figma's stroke
+   and effects fields one for one. */
 export function CardArt({ slug, hover = true }: { slug: string; hover?: boolean }) {
   const art = cardArt(slug);
   return (
     <>
       <ArtImg src={art.base} />
       {hover && <ArtImg src={art.hover} className="folder__art--hover" />}
+      <Stitch src={art.base} />
     </>
+  );
+}
+
+/* The front cover, lying on the card in the card's own orientation — the one
+   layer that tells "<Colour> folder transition in 2nd screen.svg" apart from
+   the panel underneath it. Off by default; a pick fades it on, and because the
+   panel it covers is the very same picture the composite is built from, there
+   is nothing to see in the switch itself. */
+export function CardCover({ slug, theme }: { slug: string; theme: string }) {
+  const art = cardArt(slug);
+  const [y, w, h] = coverFlatBox(theme);
+  return (
+    <span
+      className="folder__cover"
+      aria-hidden="true"
+      style={{
+        left: 0,
+        top: `${((y / CARD_H) * 100).toFixed(4)}%`,
+        width: `${((w / CARD_W) * 100).toFixed(4)}%`,
+        height: `${((h / CARD_H) * 100).toFixed(4)}%`,
+      }}
+    >
+      <img className="folder__cover-art" src={art.coverFlat} alt="" draggable={false} />
+      {/* the same thread the reader's cover carries, turned with it */}
+      <CoverStitch src={art.base} orient="card" />
+    </span>
   );
 }
 

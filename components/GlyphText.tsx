@@ -1,7 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ElementType } from 'react';
-import { FLAP_MS, REVEAL_DUR, REVEAL_SPAN, REVEAL_START } from '@/lib/transition';
+import { REVEAL_DUR, REVEAL_SPAN, REVEAL_START } from '@/lib/transition';
 import { useRevealing } from './ReaderShell';
 
 /* The header text arriving.
@@ -79,7 +79,7 @@ function bands(text: string) {
   return letters.map((ch, i) => {
     const at = n > 1 ? i / (n - 1) : 0;
     const v: Record<string, string> = {
-      '--d': `${Math.round(FLAP_MS + REVEAL_START + at * REVEAL_SPAN)}ms`,
+      '--d': `${Math.round(REVEAL_START + at * REVEAL_SPAN)}ms`,
       '--dur': `${REVEAL_DUR}ms`,
     };
     if (Math.random() < 0.62) {

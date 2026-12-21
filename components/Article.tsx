@@ -1,5 +1,10 @@
+import type { CSSProperties } from 'react';
 import type { Block } from '@/lib/content';
 import Tv from './Tv';
+import TvPlayer from './TvPlayer';
+import BentoGrid from './BentoGrid';
+import ReferenceDiagram from './ReferenceDiagram';
+import ResultPhone from './ResultPhone';
 
 /* the blog itself — one element per content block */
 export default function Article({ blocks }: { blocks: Block[] }) {
@@ -26,11 +31,45 @@ export default function Article({ blocks }: { blocks: Block[] }) {
           }
           case 'image':
             return (
-              <figure key={i}>
-                <img src={bl.src} alt={bl.alt ?? ''} loading="lazy" />
+              <figure
+                key={i}
+                className={[bl.onPaper && 'figure--on-paper', bl.tune && 'figure--tuned'].filter(Boolean).join(' ') || undefined}
+                style={bl.tune ? ({ '--tune': `var(--size-${bl.tune}, 1)` } as CSSProperties) : undefined}
+              >
+                {/* width/height reserve its space before it arrives, so the page
+                    never jumps (and the paper never redraws) as it loads */}
+                <img
+                  src={bl.src}
+                  alt={bl.alt ?? ''}
+                  width={bl.width}
+                  height={bl.height}
+                  decoding="async"
+                />
                 {bl.caption && <figcaption>{bl.caption}</figcaption>}
               </figure>
             );
+          case 'slot':
+            /* held open for media still to come: the frame it will fill, at its
+               proportions (16:9 unless told), saying what goes in it */
+            return (
+              <figure
+                key={i}
+                className={`slot slot--${bl.media}`}
+                style={{ aspectRatio: String(bl.ratio ?? 16 / 9) }}
+                aria-hidden="true"
+              >
+                <span className="slot__kind">{bl.media === 'video' ? 'Video' : 'Image'}</span>
+                <span className="slot__label">{bl.label}</span>
+              </figure>
+            );
+          case 'resultPhone':
+            return <ResultPhone key={i} label={bl.label} />;
+          case 'refDiagram':
+            return <ReferenceDiagram key={i} label={bl.label} />;
+          case 'bento':
+            return <BentoGrid key={i} clips={bl.clips} label={bl.label} />;
+          case 'tvVideo':
+            return <TvPlayer key={i} src={bl.src} poster={bl.poster} label={bl.label} />;
           case 'tv':
             return <Tv key={i} caption={bl.caption} />;
           case 'video':

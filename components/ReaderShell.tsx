@@ -2,16 +2,15 @@
 
 import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
 import {
-  FLAP_MS,
   REVEAL_DUR,
   REVEAL_SPAN,
   REVEAL_START,
-  SPIN_MS,
   clearPending,
   peekPending,
   reducedMotion,
-  type Rect,
+  type Handover,
 } from '@/lib/transition';
+import { easeCss, readTurnVars, revealScale, type TurnVars } from '@/lib/turnVars';
 
 /* true while the header text is arriving letter by letter (components/GlyphText.tsx) */
 const Revealing = createContext(false);
@@ -22,8 +21,10 @@ export const useRevealing = () => useContext(Revealing);
    letter by letter while it comes down. Visited directly, it simply appears. */
 export default function ReaderShell({ slug, children }: { slug: string; children: React.ReactNode }) {
   const ref = useRef<HTMLElement>(null);
-  const [from] = useState<Rect | null>(() => (reducedMotion() ? null : peekPending(slug)));
-  const [spinning, setSpinning] = useState(!!from);
+  const [from] = useState<Handover | null>(() => (reducedMotion() ? null : peekPending(slug)));
+  /* 'turn' → 'hold' → 'open' → null. Everything the folder covers stays
+     covered until the cover is off it, so the phase has to outlive the turn. */
+  const [phase, setPhase] = useState<'turn' | 'hold' | 'open' | null>(() => (from ? 'turn' : null));
   const [revealing, setRevealing] = useState(!!from);
 
   useLayoutEffect(() => {
@@ -37,24 +38,68 @@ export default function ReaderShell({ slug, children }: { slug: string; children
     window.scrollTo(0, 0); // measure from the top, where the page will be
     // set here as well as initially: in development React runs this effect twice,
     // and the first run's cleanup has to be able to stand the turn down
-    setSpinning(true);
-    const stop = spin(section, from, () => setSpinning(false));
+    setPhase('turn');
+    /* beat two into beat three: sit at 90°, then swing the cover off. The
+       timers are owned here rather than in spin() so a remount can stand the
+       whole sequence down, not just the turn — and they are set when the turn
+       actually begins, which is a frame or two after the mount while the
+       cover's bitmap is still being decoded. */
+    const turn = readTurnVars();
+    let beats: ReturnType<typeof setTimeout>[] = [];
+    const stop = spin(
+      section,
+      from,
+      turn,
+      /* only ever forward: with no hold, the cover's timer and the turn's end
+         land on the same tick, and the cover may already be opening */
+      () => setPhase((p) => (p === 'turn' ? 'hold' : p)),
+      () => {
+        beats = [
+          setTimeout(() => setPhase('open'), turn.rotateMs + turn.holdMs),
+          setTimeout(() => setPhase(null), turn.rotateMs + turn.holdMs + turn.openMs),
+        ];
+      },
+    );
+    // the letters are timed against the turn, so they speed up and slow down with it
+    section.style.setProperty('--reveal-k', String(revealScale(turn)));
     const settle = setTimeout(
       () => setRevealing(false), // the plain text goes back in once it has all arrived
-      FLAP_MS + REVEAL_START + REVEAL_SPAN + REVEAL_DUR + 60,
+      (REVEAL_START + REVEAL_SPAN + REVEAL_DUR) * revealScale(turn) + 60,
     );
     return () => {
       clearTimeout(settle);
+      beats.forEach(clearTimeout);
       stop();
     };
   }, [from]);
+
+  /* locked for all three beats, released whatever ends the sequence */
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (!phase) return;
+    root.dataset.turning = '';
+    return () => {
+      delete root.dataset.turning;
+    };
+  }, [phase]);
 
   return (
     <Revealing.Provider value={revealing}>
       <section
         ref={ref}
         tabIndex={-1}
-        className={`view view--reader${spinning ? ' is-spinning' : ''}${revealing ? ' is-revealing' : ''}`}
+        className={[
+          'view view--reader',
+          phase === 'turn' && 'is-spinning',
+          phase === 'hold' && 'is-holding',
+          phase === 'open' && 'is-opening',
+          /* one class for all three, so the rules that only care "is the cover
+             still on it" do not have to list every phase */
+          phase && 'is-turning',
+          revealing && 'is-revealing',
+        ]
+          .filter(Boolean)
+          .join(' ')}
       >
         {children}
       </section>
@@ -69,68 +114,164 @@ export default function ReaderShell({ slug, children }: { slug: string; children
    in it keep their proportions the whole way round. Both ratios below come out
    the same; averaging just absorbs the sub-pixel difference. */
 /* Returns a cancel function that undoes the turn without reporting it done. */
-function spin(section: HTMLElement, from: Rect, done: () => void) {
+function spin(
+  section: HTMLElement,
+  handover: Handover,
+  turn: TurnVars,
+  done: () => void,
+  started: () => void,
+) {
+  const from = handover.rect;
   const stage = section.querySelector<HTMLElement>('.sheet__stage');
   const folder = section.querySelector<HTMLElement>('.folder-open');
-  if (!stage || !folder || !from.width) {
+  const f = folder?.getBoundingClientRect();
+  /* No folder to turn — under 900px the narrow fallback hides it — so there is
+     nothing to measure: a 0-wide box would make the start scale Infinity, the
+     browser would drop the keyframe, and the "turn" would be a jump. Skip it. */
+  if (!stage || !folder || !f || !f.width || !f.height || !from.width) {
+    /* …but the picked card is still sitting, flat, in the home page's copy
+       over everything, and left there it stays frozen on top of this page
+       until the copy comes down, a second folder over this one. It fades out
+       instead (300ms, ease-out) while the others carry on falling. */
+    document.querySelectorAll<HTMLElement>('.view--ghost .folder.is-chosen').forEach((c) => {
+      c.style.transition = 'opacity 300ms cubic-bezier(.22,.61,.36,1)';
+      c.style.opacity = '0';
+    });
     done();
+    started();
     return () => {};
   }
-  const f = folder.getBoundingClientRect();
   const st = stage.getBoundingClientRect();
-  const scale = (from.height / f.width + from.width / f.height) / 2;
+  const s = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--s')) || 1;
+  /* The card's box is the folder's turned, so one uniform scale lands it: both
+     ratios come out the same and averaging absorbs the sub-pixel difference.
+     The panel's own multipliers ride on top of each end. */
+  const fit = (from.height / f.width + from.width / f.height) / 2;
+  const scale = fit * turn.startScale;
 
   // turn about the folder's middle, then carry that point onto the card's
   const ox = f.left - st.left + f.width / 2;
   const oy = f.top - st.top + f.height / 2;
-  const tx = from.left + from.width / 2 - (f.left + f.width / 2);
-  const ty = from.top + from.height / 2 - (f.top + f.height / 2);
+  const tx = from.left + from.width / 2 - (f.left + f.width / 2) + turn.startX * s;
+  const ty = from.top + from.height / 2 - (f.top + f.height / 2) + turn.startY * s;
+  // …and where it comes to rest, nudged off the Figma landing if the panel says so
+  const rest =
+    turn.endX || turn.endY || turn.endScale !== 1
+      ? `translate(${turn.endX * s}px, ${turn.endY * s}px) scale(${turn.endScale})`
+      : 'none';
 
-  const root = document.documentElement;
   stage.style.transformOrigin = `${ox}px ${oy}px`;
-  root.dataset.spinning = '';
+  section.style.setProperty('--flap-open-ms', `${turn.openMs}ms`);
 
-  // beat one, in the card's own orientation while the stage is held there
-  if (FLAP_MS > 0) {
-    section.style.setProperty('--flap-ms', `${FLAP_MS}ms`);
-    section.classList.add('is-opening');
-  }
+  const start = `translate(${tx}px, ${ty}px) rotate(${-turn.rotateDeg}deg) scale(${scale})`;
+  /* Put the folder on the card's box in this same frame. The card it came from
+     is hidden under the leaving copy, so what you see is this — and it can sit
+     here for a frame or two without anything appearing to happen, which is what
+     buys the time to decode below. */
+  stage.style.transform = start;
 
-  const timing = { duration: SPIN_MS, delay: FLAP_MS, easing: 'cubic-bezier(.33,0,.15,1)', fill: 'both' } as const;
-  const anim = stage.animate(
-    [{ transform: `translate(${tx}px, ${ty}px) rotate(-90deg) scale(${scale})` }, { transform: 'none' }],
-    timing,
-  );
+  /* The cover is already on the folder — it came on with the pick, back on the
+     home page — so there is nothing to reveal here, only a bitmap to wait for. */
+  const coverArt = section.querySelector<HTMLImageElement>('.folder-cover__art');
 
-  /* The tab label is the card's title carried in. The stage grows from `scale`
-     to 1, so the label is scaled by the inverse on the same easing — its
-     keyframes sit in eased progress, where the stage's scale is linear — and
-     stays the size it was on the card the whole way round. */
-  const label = section.querySelector<HTMLElement>('.sheet__tab');
-  const steps = 16;
-  const hold = label?.animate(
-    Array.from({ length: steps + 1 }, (_, i) => {
-      const p = i / steps;
-      return { offset: p, transform: `translateX(-50%) scale(${1 / (scale + (1 - scale) * p)})` };
-    }),
-    timing,
-  );
+  let cancelled = false;
+  let anim: Animation | null = null;
+  let hold: Animation | null = null;
+  let t: ReturnType<typeof setTimeout> | null = null;
 
   const tidy = () => {
-    section.classList.remove('is-opening');
-    delete root.dataset.spinning;
     stage.style.transformOrigin = '';
+    stage.style.transform = '';
   };
-  const t = setTimeout(() => {
-    anim.finish(); // lands on 'none' even if the page was throttled in the background
-    anim.cancel();
-    hold?.cancel();
-    tidy();
-    done();
-  }, FLAP_MS + SPIN_MS);
+
+  const run = () => {
+    if (cancelled) return;
+    stage.style.transform = '';
+    /* The home page's copy (HomeView) is over everything and still holds the
+       picked card, flat. Left there it hid the turn's first frames, and on an
+       ease-out those are most of the rotation. In this one frame, where the
+       folder turning is the same picture in the same place:
+         · the picked card goes from the copy
+         · the copy drops under the turn, so the folders that were behind the
+           pick, still falling, pass behind it
+         · the folders that were in front go from the copy and their twins in
+           the front layer, identical and already drawn, take over above it */
+    document.querySelectorAll<HTMLElement>('.view--ghost:not(.view--ghost-front)').forEach((g) => {
+      g.style.zIndex = '2';
+      g.querySelectorAll<HTMLElement>('.folder.is-chosen, .folder.is-front').forEach(
+        (c) => (c.style.visibility = 'hidden'),
+      );
+    });
+    document
+      .querySelectorAll<HTMLElement>('.view--ghost-front')
+      .forEach((g) => g.classList.remove('is-standby'));
+
+    const timing = {
+      duration: turn.rotateMs,
+      easing: easeCss(turn.ease),
+      fill: 'both',
+    } as const;
+    anim = stage.animate([{ transform: start }, { transform: rest }], timing);
+
+    /* The tab label is the card's title carried in. The stage grows from `scale`
+       to 1, so the label is scaled by the inverse on the same easing — its
+       keyframes sit in eased progress, where the stage's scale is linear — and
+       stays the size it was on the card the whole way round. At the frame's own
+       geometry `scale` is 0.989, so this is now a 1% correction rather than the
+       45% it was, but it still keeps the label from breathing. */
+    const label = section.querySelector<HTMLElement>('.sheet__tab');
+    const steps = 16;
+    hold =
+      label?.animate(
+        Array.from({ length: steps + 1 }, (_, i) => {
+          const p = i / steps;
+          return { offset: p, transform: `rotate(90deg) scale(${1 / (scale + (1 - scale) * p)})` };
+        }),
+        timing,
+      ) ?? null;
+
+    started();
+    t = setTimeout(() => {
+      anim?.finish(); // lands on 'none' even if the page was throttled in the background
+      anim?.cancel();
+      hold?.cancel();
+      tidy();
+      done();
+    }, turn.rotateMs);
+  };
+
+  /* Two things hold the turn back, and it waits for the later of them.
+
+     The settle: the folders that weren't picked are still leaving and the
+     background is still fading, and the turn belongs after that, not during it.
+     The clock runs from the pick itself, so however long this page took to
+     mount and lay out, the turn starts settleMs after the click and not later.
+
+     The decode: the cover is the one heavy bitmap in the sequence. It is
+     decoded at idle on the home page, so it is almost always ready; if not, it
+     gets 100ms past the settle and no more. It used to get 400, which on a cold
+     load stretched the pause after the click to a full second. Past the cap
+     the turn goes anyway and the decode finishes during it. */
+  const ready =
+    coverArt && !coverArt.complete
+      ? coverArt.decode().catch(() => {})
+      : Promise.resolve<void>(undefined);
+  let fired = false;
+  const go = () => {
+    if (fired || cancelled) return;
+    fired = true;
+    requestAnimationFrame(run);
+  };
+  const left = Math.max(0, turn.settleMs - (performance.now() - handover.at));
+  const settled = new Promise<void>((r) => setTimeout(r, left));
+  void Promise.all([ready, settled]).then(go);
+  const cap = setTimeout(go, left + 100);
+
   return () => {
-    clearTimeout(t);
-    anim.cancel();
+    cancelled = true;
+    clearTimeout(cap);
+    if (t) clearTimeout(t);
+    anim?.cancel();
     hold?.cancel();
     tidy();
   };

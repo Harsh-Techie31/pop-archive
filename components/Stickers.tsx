@@ -1,15 +1,39 @@
 'use client';
 
-import { useRef, useState, type PointerEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import type { StickerSpot } from '@/lib/content';
+
+/* When the stickers are pressed on, once the flap has landed (globals.css,
+   "stick"). The order is shuffled on every visit and the gaps between them
+   uneven — a hand placing stickers, not a metronome. */
+const STICK_LEAD = 40; // after the flap lands, before the first one
+const STICK_GAP: [number, number] = [50, 100]; // between one and the next, ms
 
 /* draggable stickers inside the open folder */
 export default function Stickers({ list }: { list: StickerSpot[] }) {
   const layer = useRef<HTMLDivElement>(null);
+  /* chosen on the client only: a random order in the server render would not
+     match the hydrated one */
+  const [delays, setDelays] = useState<{ at: number; turn: number }[] | null>(null);
+  useLayoutEffect(() => {
+    const order = list.map((_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    const d: { at: number; turn: number }[] = [];
+    let t = STICK_LEAD;
+    order.forEach((n, k) => {
+      if (k) t += STICK_GAP[0] + Math.round(Math.random() * (STICK_GAP[1] - STICK_GAP[0]));
+      // each comes down from its own slight angle, either way, 2–5°
+      d[n] = { at: t, turn: (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 3) };
+    });
+    setDelays(d);
+  }, [list]);
   return (
-    <div className="stickers" ref={layer}>
+    <div className={`stickers${delays ? ' is-ready' : ''}`} ref={layer}>
       {list.map((s, i) => (
-        <Sticker key={i} spot={s} bounds={layer} />
+        <Sticker key={i} spot={s} bounds={layer} stick={delays?.[i]} />
       ))}
     </div>
   );
@@ -17,7 +41,15 @@ export default function Stickers({ list }: { list: StickerSpot[] }) {
 
 type Grab = { dx: number; dy: number; w: number; h: number; b: DOMRect };
 
-function Sticker({ spot, bounds }: { spot: StickerSpot; bounds: React.RefObject<HTMLDivElement | null> }) {
+function Sticker({
+  spot,
+  bounds,
+  stick,
+}: {
+  spot: StickerSpot;
+  bounds: React.RefObject<HTMLDivElement | null>;
+  stick?: { at: number; turn: number };
+}) {
   // null = still at its Figma slot (scales with --s); once dragged it's in real px
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const [held, setHeld] = useState(false);
@@ -64,6 +96,8 @@ function Sticker({ spot, bounds }: { spot: StickerSpot; bounds: React.RefObject<
         left: pos ? `${pos.left}px` : `calc(${spot.x}px * var(--s))`,
         top: pos ? `${pos.top}px` : `calc(${spot.y}px * var(--s))`,
         width: `calc(${spot.w}px * var(--s))`,
+        ['--stick-delay' as string]: stick ? `${stick.at}ms` : undefined,
+        ['--stick-turn' as string]: stick ? `${stick.turn.toFixed(2)}deg` : undefined,
       }}
       onPointerDown={down}
       onPointerMove={move}

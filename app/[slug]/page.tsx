@@ -3,10 +3,11 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BLOGS, getBlog, nextBlog } from '@/lib/content';
 import { cardArt } from '@/lib/art';
-import OpenFolderArt from '@/components/OpenFolderArt';
+import OpenFolderArt, { CoverBack } from '@/components/OpenFolderArt';
 import Article from '@/components/Article';
 import Stickers from '@/components/Stickers';
-import PaperHoles from '@/components/PaperHoles';
+import { CoverStitch } from '@/components/Stitch';
+import PaperSheet from '@/components/PaperSheet';
 import ReaderShell from '@/components/ReaderShell';
 import GlyphText from '@/components/GlyphText';
 import ShareButton from '@/components/ShareButton';
@@ -34,7 +35,6 @@ export default async function ReaderPage({ params }: Props) {
   if (!blog) notFound();
   const next = nextBlog(blog);
   const art = cardArt(blog.slug);
-  const fileNo = BLOGS.indexOf(blog) + 1;
 
   return (
     // keyed so moving to the next blog remounts it and plays the turn again
@@ -57,12 +57,19 @@ export default async function ReaderPage({ params }: Props) {
           {/* the same illustration the closed card uses, laid on its side: the
               art sits in a landscape box that is then turned a quarter clockwise */}
           {/* the art stops at 2097; a longer article carries the folder on with it */}
-          <OpenFolderArt src={art.base} />
-          {/* the cover-lift beat (FLAP_MS in lib/transition.ts, switched off) */}
-          <div className="folder-open folder-open--flap" aria-hidden="true">
-            <div className="folder-open__flat">
-              <span className="folder-open__sheet" />
-              <img className="folder-open__flap" src={art.flap} alt="" draggable={false} />
+          <OpenFolderArt src={art.fold} />
+          {/* The cover, in the stage's own coordinates rather than the turned
+              box: it rides round with the stage during the turn and, once that
+              is done, its fold is a real vertical line to hinge about. */}
+          <div className="folder-cover" aria-hidden="true">
+            <div className="folder-cover__face">
+              {/* outside: the flap, its own thread, square at the fold */}
+              <div className="folder-cover__front">
+                <img className="folder-cover__art" src={art.cover} alt="" draggable={false} />
+                <CoverStitch src={art.base} orient="reader" />
+              </div>
+              {/* inside: the open sheet's left half (components/OpenFolderArt.tsx) */}
+              <CoverBack src={art.fold} />
             </div>
           </div>
           <p className="sheet__tab">{blog.title}</p>
@@ -70,28 +77,28 @@ export default async function ReaderPage({ params }: Props) {
           <img className="paper__clip" src="/assets/ui/clip.png" alt="" aria-hidden="true" />
 
           <article className="paper">
-            <PaperHoles />
-            <span className="paper__margin" aria-hidden="true" />
-            <p className="paper__stamp">· File #{fileNo} ·</p>
+            <PaperSheet />
+            <p className="paper__stamp">
+              <span aria-hidden="true">·</span> Declassified <span aria-hidden="true">·</span>
+            </p>
             {blog.medium && (
               <p className="paper__also">
-                Also find this on
+                <span className="paper__also-lead">Also find this on</span>
                 <a className="medium" href={blog.medium} target="_blank" rel="noopener noreferrer">
-                  <svg className="medium__mark" viewBox="0 0 24 24" aria-hidden="true">
-                    <rect width="24" height="24" rx="4" fill="#000" />
-                    <g fill="#fff">
-                      <ellipse cx="7.7" cy="12" rx="4.2" ry="4.5" />
-                      <ellipse cx="15.7" cy="12" rx="2" ry="4.5" />
-                      <ellipse cx="19.7" cy="12" rx=".8" ry="4.5" />
-                    </g>
-                  </svg>
+                  <img className="medium__mark" src="/assets/ui/medium.png" alt="" draggable={false} />
                   <span>Medium</span>
                 </a>
               </p>
             )}
             <div className="paper__content">
               <h1 className="paper__head">{blog.heading ?? blog.title}</h1>
-              {blog.date && <p className="paper__date">{blog.date}</p>}
+              {(blog.author || blog.date) && (
+                <p className="paper__date">
+                  {blog.author}
+                  {blog.author && blog.date && <span className="paper__dot" aria-hidden="true" />}
+                  {blog.date}
+                </p>
+              )}
               <ShareButton />
               <span className="paper__hr" aria-hidden="true" />
               <div className="paper__body">

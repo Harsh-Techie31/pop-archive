@@ -7,6 +7,7 @@ import type { Blog } from '@/lib/content';
 import { END_CARD_BOX, END_STICKERS, END_STICKERS_BY_SLUG, cardArt } from '@/lib/art';
 import { reducedMotion, setPending } from '@/lib/transition';
 import { ArtImg, StickerLayer } from './Card';
+import Stitch from './Stitch';
 
 /* The end of the article: the next blog. It arrives the same way a home pick
    does — the little card turns open where it sits — whether it's picked from
@@ -42,6 +43,7 @@ export default function NextCard({ next }: { next: Blog }) {
         aria-label={`Read ${next.title}`}
       >
         <ArtImg src={cardArt(next.slug).base} />
+        <Stitch src={cardArt(next.slug).base} />
         <StickerLayer list={END_STICKERS_BY_SLUG[next.slug] ?? END_STICKERS} box={END_CARD_BOX} />
       </Link>
     </div>

@@ -20,11 +20,13 @@ For a production build: `npm run build && npm start`.
 | `lib/content.ts` | The blogs — the only file you need for copy changes |
 | `lib/art.ts` | Folder artwork, `ART_BOX` offsets, sticker positions on the closed cards |
 | `lib/fit.ts` | Page scale (`--s`) and the home stack's fit to the window height |
-| `lib/transition.ts` | Hands a pick from one page to the next; all the opening timings |
+| `lib/transition.ts` | Hands a pick from one page to the next |
+| `lib/turnVars.ts` | Every timing and curve of opening a folder (`TURN_DEFAULTS`) |
+| `lib/useLoopingVideos.ts` | Plays article clips only while on screen, muted, like GIFs |
 | `app/page.tsx` | Home (renders `components/HomeView.tsx`) |
 | `app/[slug]/page.tsx` | The reader, one static page per blog |
 | `app/globals.css` | All the styles, with the Figma measurements in the comments |
-| `components/` | `HomeView`, `ReaderShell`, `GlyphText`, `Card`, `NextCard`, `ShareButton`, `Article`, `Stickers`, `PaperHoles`, `Tv`, `Scale` |
+| `components/` | `HomeView`, `ReaderShell`, `Card`, `NextCard`, `ShareButton`, `Article`, `Stickers`, `PaperSheet`, `TvPlayer`, `BentoGrid`, `ReferenceDiagram`, `ResultPhone`, `Scale`, plus the dev-only tuners (`TurnTuner`, `SizeTuner`, `StitchTuner`) |
 | `public/assets/` | Folder art, stickers, UI vectors, media |
 | `app/fonts/` | Figtree and Awesome Serif, loaded with `next/font/local` |
 
@@ -59,7 +61,11 @@ from the static version still work: the home page redirects them to `/slug`.
 | Paragraph | `{ type: 'p', text }` |
 | List | `{ type: 'ol' \| 'ul', items: ['…'] }` |
 | Pull quote | `{ type: 'quote', text }` |
-| Image | `{ type: 'image', src, alt, caption }` |
+| Image | `{ type: 'image', src, alt, caption, width?, height?, onPaper?, tune? }` — `width`/`height` reserve its space; `onPaper` drops the shadow and multiplies it into the paper (for diagrams on white); `tune: 'name'` sizes it by `--size-<name>` |
+| Bento grid | `{ type: 'bento', label, clips }` — five looping clips, laid out from Figma 2535:6053 |
+| Reference diagram | `{ type: 'refDiagram', label }` — the animated "from a reference video" diagram |
+| Result | `{ type: 'resultPhone', label }` — integration diagram plus the phone mockup playing a clip |
+| TV video | `{ type: 'tvVideo', src, poster?, label }` — the retro TV that plays a clip, with its own play button |
 | Video | `{ type: 'video', src, poster, caption, autoplay: true, loop: true }` |
 | TV | `{ type: 'tv', caption? }` — the retro TV illustration (`components/Tv.tsx`) |
 
@@ -109,28 +115,39 @@ Per the hand-off, the orange set is itself a recoloured stand-in until the real 
 
 The folder starts turning the instant it's clicked:
 
-- The picked folder **turns from 0° to 90°** as it opens, growing out of the card it was into
-  the reader's folder (900ms). It is one rigid turn with one uniform scale: the open folder is
-  the 1443.43 × 961.78 panel rotated (1397.396 × 2097.2 at 1512 wide), so its box is the card's
+- The picked folder **holds exactly still — no movement at all** — for a 300ms settle, while
+  the other two leave and the background fades (below). Only once both of those have finished
+  does it turn, from 0° to 90°, growing out of the card it was into the reader's folder
+  (620ms). It is one rigid turn with one uniform scale: the open folder is the
+  1443.43 × 961.78 panel rotated (1397.396 × 2097.2 at 1512 wide), so its box is the card's
   box on its side and nothing warps — `spin()` in `components/ReaderShell.tsx`.
-- The folders that weren't picked **run down and off the bottom edge** (440ms). The reader is
-  a different page, so `HomeView` copies the home page as it stands and floats it over the
-  reader while they go; whatever hover had moved the cards to is pinned first so nothing
-  snaps back.
-- **A tile turns where it sits**: pick the front one and it opens in front of the folders still
-  leaving; pick one from behind and it opens behind them.
-- The masthead **fades where it stands**.
-- The header's title, summary and read time **resolve letter by letter** while the folder comes
-  down (`components/GlyphText.tsx`): each letter turns up as a narrow random slice of itself
-  and opens out, left to right, all landed by the time the folder reaches 90°.
+- The folders that weren't picked **slide out through the bottom edge** in a random order,
+  50ms apart, each over 250ms on a gentle ease-in (`--exit-ease`), with no fade — the last of
+  the two is clear of the edge right as the 300ms settle ends, so neither is still falling
+  when the turn starts. Each falls exactly as far as it needs to clear the edge. The reader
+  is a different page, so `HomeView` floats a copy of the home page over the reader while
+  they go. The copy is built at idle after load and kept up at 0.2% opacity so its folder art
+  is already drawn: built on the click, the art took several frames to draw and the folders
+  showed only their dashed borders. Whatever hover had moved the cards to is copied onto it
+  on the click, so nothing snaps back.
+- The masthead and the rays **fade together where they stand**, 300ms ease-out (`--fade-ease`),
+  landing together with the exit as the settle ends.
+- On the picked card itself, the stickers fade off and the front cover fades on together,
+  over 240ms starting at the click — finishing 60ms before the turn, well inside the settle.
+- The reader's header (back link, title, summary, divider, read time) **fades in as one**, from
+  0 to 100% on a soft ease-out, as the folder comes round to 90° (`head-in` in
+  `app/globals.css`). The old letter-by-letter reveal is switched off.
 - Picking the next blog at the end of an article turns its little card open the same way.
 - Opened directly from a link there is no turn and the text is simply there. Under
   `prefers-reduced-motion` the whole thing is skipped.
 
-Timings live in `lib/transition.ts`. `FLAP_MS` (the cover lifting off its fold before the
-turn) is built but **0**: on the home page the card's fold sits far below the viewport, so
-rotating about it sweeps the cover across the window and reads as a wall rising. Set it to 400
-to see it.
+The whole open — click to the document uncovered — is **1680ms**: a 300ms settle, the 620ms
+turn on a quad ease-out `cubic-bezier(.22,.61,.36,1)`, then the 760ms cover swing straight
+away. The timings live in `TURN_DEFAULTS` in `lib/turnVars.ts`; the hover lift curves are
+`--lift-*` and `--settle-*` at the top of `app/globals.css`. In development the **Selection** panel (bottom left) has a **Whole open**
+field that rescales every timing at once, keeping their proportions, plus each beat on its own.
+Panel values are only saved in your browser; to ship a set, press **Copy** and paste the
+timings line into `TURN_DEFAULTS`.
 
 ## The reader
 
@@ -180,6 +197,31 @@ falls back to Courier elsewhere; self-host it if the site needs to match off a M
 3. The home stack, the reader and the next-blog card all read from `BLOGS`; the next-blog card
    wraps round to the first blog after the last.
 
+## Dev-only tuners
+
+Running `npm run dev` puts pills in the bottom corners: **Selection** (opening timings),
+**TV**, **Handoff** and **Result** (image sizes on the Motion to Code page) and **Border**.
+They save to your browser only. To ship a value, press Copy and paste it into the code
+(`TURN_DEFAULTS`, or the `--tv-scale`, `--size-handoff`, `--size-result` defaults in
+`app/globals.css`). They don't appear in a production build.
+
+## Handoff — where things stand (December 2026)
+
+**Test at full width.** The design is 1512 × 951. Below 900px the reader switches to its
+single-column fallback, where there is no open folder, so the folder turn is skipped (the
+picked card just fades out). Claude's preview pane is often narrower than that, so check
+motion in a real browser at desktop width before judging it.
+
+**Open decision:** should narrow windows also play the full desktop turn? It would mean
+showing a scaled-down desktop reader on phones instead of the readable single column.
+
+**Motion to Code page**: content and media are in. Its clips are in
+`public/assets/media/motion/` (encoded copies in `bento/`, `reference/`, `result/`). The
+original source recordings (the `.mov`/`.mp4` files with long names at the top of that
+folder) are no longer used by the page and can be deleted if nobody needs them.
+
+**Don't commit** `public/assets/folder/New folder images/` (about 164MB of source images).
+
 ## Known gaps
 
 1. **Motion to Code and Figma UI to Code share placeholder text.** Real copy is the main thing left.
@@ -188,8 +230,11 @@ falls back to Courier elsewhere; self-host it if the site needs to match off a M
 3. **The Medium links are placeholders** (`https://medium.com/`); AI Image Pipeline has none,
    so its row is hidden.
 4. **The compass "A" sticker** (`arc.png`) is a screenshot of the Figma node, not a clean export.
-5. **No designed mobile layout.** Under 900px the reader falls back to a single column.
+5. **No designed mobile layout.** Under 900px the reader falls back to a single column and the
+   folder turn is skipped (see Handoff).
 6. **Testing motion in Claude's preview pane** is unreliable: hovering can fire a click, and a
    hidden pane freezes animations. Test in a real browser.
 7. **Unused files left in place**: `components/OpenFolder.tsx`, `components/SvgDefs.tsx` and
    `public/assets/folder/card-*.svg` belong to the previous folder art and can be deleted.
+8. **`components/GlyphText.tsx`** still splits the header into letters, but the letter
+   animation is off; it could be simplified back to plain text.

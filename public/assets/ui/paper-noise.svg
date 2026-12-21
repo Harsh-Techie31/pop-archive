@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
+<!-- the paper's speckle, as "Aritcle page.svg" has it (filter0_dn): fractal
+     noise at 2/px, thresholded to a hard speck, 5% black -->
+<filter id="n" x="0" y="0" width="200" height="200" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency="2 2" stitchTiles="stitch" numOctaves="3" seed="9948" result="noise"/>
+<feColorMatrix in="noise" type="luminanceToAlpha" result="a"/>
+<feComponentTransfer in="a" result="m"><feFuncA type="discrete" tableValues="1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"/></feComponentTransfer>
+<feFlood flood-color="#000" flood-opacity=".05"/>
+<feComposite operator="in" in2="m"/>
+</filter>
+<rect width="200" height="200" filter="url(#n)"/>
+</svg>

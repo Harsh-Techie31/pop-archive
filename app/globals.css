@@ -6,6 +6,41 @@
   --paper:#F1EFEA;
   --paper-ink:#0D0D0D;
   --ease:cubic-bezier(.22,1,.36,1);
+
+  /* ── the dashed border (see .folder-stitch below) ─────────────────
+     Figma's stroke + effects panel, one variable per field. Lengths are px as
+     plain numbers; opacities are 0–1. */
+  --stitch-weight:1.4;           /* stroke weight, px */
+  /* Full strength, not the export's 40%. The three colours below are the
+     border's actual colours, so the stroke has to paint them: at 40% what
+     lands on screen is a four-tenths blend of them with the folder, which is a
+     different colour and, since each thread sits close to its own folder, very
+     nearly no border at all. */
+  --stitch-opacity:1;            /* stroke opacity, 0–1 — 100% */
+  /* Colour is the one border value that is NOT shared: each folder carries its
+     own thread and shadow, set on the layer by components/Stitch.tsx from
+     STITCH_COLOURS in lib/stitch.ts. These two are only the fallback for a
+     panel that has no colour of its own. */
+  --stitch-color:#FFFFFF;
+
+  --stitch-shadow-x:0;           /* drop shadow X, px */
+  --stitch-shadow-y:-1.01;       /* drop shadow Y, px */
+  --stitch-shadow-spread:0;      /* drop shadow spread, px */
+  --stitch-shadow-color:#000000;   /* fallback only — see the note above */
+  --stitch-shadow-opacity:.6;    /* drop shadow colour opacity, 0–1 — 60% */
+  /* How level the shadow is across the folder. The fill runs light → dark on
+     the diagonal and the shadow is one flat colour, so without this it bites
+     hard at the light end and vanishes at the dark end. The shadow is faded on
+     the same axis; this is how strong it is left at the LIGHT end, so 1 is the
+     old uneven behaviour and 0 takes the shadow off there entirely. */
+  --stitch-shadow-even:.056;
+  --stitch-shadow-even-low:calc(1 - var(--stitch-shadow-even));
+
+  /* The two blurs are whole filter strings, not numbers, so that zero can be
+     `none`. A filter of blur(0px) still costs the element its own composited,
+     resolution-capped layer — the very thing that washed the stitch out. */
+  --stitch-filter:none;          /* layer blur: off */
+  --stitch-shadow-filter:none;   /* shadow blur: blur(Npx) — Figma's 0 */
   --ease-soft:cubic-bezier(.4,0,.2,1);
   --shell:1512px;            /* design width — the whole page scales from this */
   --s:1;                     /* viewport / 1512, set by lib/fit.ts so design px scale exactly */
@@ -13,6 +48,47 @@
   --mk:1;                    /* masthead scale on short windows (lib/fit.ts) */
   --mh:497.38;               /* masthead height in design px (lib/fit.ts) */
   --front-lift:57.71;        /* how far the front folder rises on hover (lib/fit.ts) */
+
+  /* ── landing folders (design px; all scaled by --s) ──
+     The heading sits in a box the size of the folder's protruding tab and is
+     centred in it: 26.4 above the 48 line box and 14.5 below is the whole
+     88.9. The body below it is a 756 column whose left edge is the heading's,
+     with 10 of right padding on the text and the read time 16 under it. */
+  --pad:42;                  /* left/right air around the folder stack */
+  --tab-h:89;                /* heading box = the tab (26.5 + 48 + 14.5) */
+  --tab-pt:26.5;
+  --tab-pb:14.5;
+  --head-gap:52.5;           /* heading line box → description */
+  --body-w:656;
+  --body-gap:16;             /* description → read time */
+  /* the description's reveal, from the Figma motion study (node 2476:2413) */
+  --dek-rise:56;                 /* design px the description travels up */
+  --read-rise:72;                /* the read time, further, so it catches up */
+  --reveal-ms:640ms;             /* one line's rise */
+  --reveal-ease:cubic-bezier(.33,1,.68,1);       /* ease-out cubic: fast off, long settle */
+  --reveal-fade-ms:350ms;        /* opacity, over the first ~55% of the rise */
+  --reveal-fade-ease:cubic-bezier(.25,.6,.4,1);
+  --reveal-out-ms:220ms;         /* leaving */
+  /* The folders' hover motion. Both are pure ease-outs: they leave already
+     moving and spend their time settling. The old ease-in-out (.4,0,.2,1)
+     sat almost still for its first 50ms (2px of 76) and then lurched, which
+     read as the folder being held and let go; and a reversal mid-move (going
+     folder to folder) restarted from a dead stop each time.
+       lift    into the hover arrangement: 2.8x average speed off the mark,
+               half the travel in the first ~25%, settled by 560ms
+       settle  back to rest: a softer start (1.3x, no yank downward) and a
+               longer glide, so the drop lands rather than falls */
+  /* Selecting a folder. The masthead and rays fade on a plain ease-out. The
+     folders that leave slide on a gentle ease-in: they set off at a third of
+     their average speed (visibly moving from the first frame, not sitting
+     still and then dropping) and leave the bottom edge at 1.33x, still
+     gathering pace, so they fall out of the frame rather than stop in it. */
+  --fade-ease:cubic-bezier(.22,.61,.36,1);
+  --exit-ease:cubic-bezier(.3,.1,.7,.6);
+  --lift-ms:560ms;
+  --lift-ease:cubic-bezier(.22,.61,.36,1);
+  --settle-ms:640ms;
+  --settle-ease:cubic-bezier(.3,.4,.3,1);
 }
 
 *{box-sizing:border-box;}
@@ -42,25 +118,12 @@ a{color:inherit;text-decoration:none;}
 }
 
 /* Future-retro background, behind the masthead and the folders.
-   ::before — blueprint: a fine dot grid on drafting-paper lines every fifth dot,
-   in a pale blueprint blue, faint enough to read as texture.
    ::after  — sunburst: thin rays turning out from the "pop" logo, fading off
    with distance so they glow round the masthead and are gone by the folders. */
 .view--home::before,
 .view--home::after{
   content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;
-  transition:opacity .2s linear;
-}
-.view--home::before{
-  background-image:
-    radial-gradient(circle, rgba(140,170,255,.26) 1.1px, transparent 1.5px),
-    linear-gradient(rgba(140,170,255,.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(140,170,255,.055) 1px, transparent 1px);
-  background-size:
-    calc(28px * var(--s)) calc(28px * var(--s)),
-    calc(140px * var(--s)) calc(140px * var(--s)),
-    calc(140px * var(--s)) calc(140px * var(--s));
-  background-position:50% 0;
+  transition:opacity var(--fade-ms,600ms) var(--fade-ease);
 }
 .view--home::after{
   background:repeating-conic-gradient(from 0deg at 50% var(--sun-y),
@@ -68,14 +131,45 @@ a{color:inherit;text-decoration:none;}
   -webkit-mask-image:radial-gradient(circle at 50% var(--sun-y), #000 calc(90px * var(--s)), transparent calc(820px * var(--s)));
           mask-image:radial-gradient(circle at 50% var(--sun-y), #000 calc(90px * var(--s)), transparent calc(820px * var(--s)));
 }
-/* on a pick they fade with the masthead, so they never sit over the article */
+/* On a pick they fade with the masthead, over --fade-ms, so what's left behind
+   the folder that was picked is a plain --ink (#171717) and nothing else. */
 .view--home.is-leaving::before,
 .view--home.is-leaving::after{opacity:0;}
-.view--home .masthead{transition:opacity .2s linear;}
+/* ease-out: they start going the moment you click and spend the rest of the
+   600ms thinning away, so nothing lingers at half strength */
+.view--home .masthead{transition:opacity var(--fade-ms,600ms) var(--fade-ease);}
+/* The ghost is a copy of this whole view, so while it is up there are two of
+   everything. The rays are translucent (5% white) and the dot grid fainter
+   still, so two of them composite to roughly twice the brightness — the rays
+   appear to flare on a pick, and the copy, being in the ghost, sits above the
+   real folders. Handing the view over outright is what fixes it: the ghost is
+   faithful, so hiding the original leaves exactly one of each and the rays sit
+   where they always were, at the brightness they always had. */
+.view--home.is-handed-off{visibility:hidden;}
 /* On a pick the home page is copied as it stands and floated over the reader
    (components/HomeView.tsx) while the folders that weren't picked leave; the
    masthead fades where it stands — it never moves. */
-.view--ghost{position:fixed;inset:0;z-index:50;pointer-events:none;}
+.view--ghost{position:fixed;inset:0;z-index:50;pointer-events:none;will-change:opacity;}
+/* The front layer (HomeView's makeFront): only the folders that were in front
+   of the pick, taking over from the copy on the turn's first frame so they
+   keep falling in front of the turn while the copy goes under it. Until then
+   it waits at 0.2%, drawn but unseen, like the warm copy. */
+.view--ghost-front{z-index:51;}
+.view--ghost-front.is-standby{opacity:.002;}
+.view--ghost-front::before,
+.view--ghost-front::after,
+.view--ghost-front .masthead{visibility:hidden;}
+/* Built ahead of the click and kept up, all but invisible (HomeView's
+   makeGhost): 0.2% rather than 0, because 0 is skipped when drawing, and it is
+   the drawing — rasterizing the folders' art — that has to be done in advance. */
+.view--ghost.is-warm{opacity:.002;}
+/* brought to the page's current state on the click without animating any of it */
+.view--ghost.is-syncing,
+.view--ghost.is-syncing *,
+.view--ghost.is-syncing *::before,
+.view--ghost.is-syncing *::after,
+.view--ghost.is-syncing::before,
+.view--ghost.is-syncing::after{transition:none !important;}
 .view--home.is-leaving .masthead{opacity:0;}
 /* Geometry is the Figma frame, 1 design px = 1px at 1512 wide.
    Archive sits underneath; a #171717 ellipse with a 109.03 layer blur sits over it;
@@ -140,11 +234,17 @@ a{color:inherit;text-decoration:none;}
   --lift:0px;
   --z:1;
   z-index:var(--z);
-  position:absolute;left:0;
-  width:100%;
+  position:absolute;
+  /* 42 design px of air each side, so the card is 1428 wide at 1512 and its
+     height follows the panel's aspect — 951.53 rather than 1007.5. Everything
+     laid over the art is a % of the card, so it all follows. */
+  left:calc(var(--pad) * 1px * var(--s));
+  width:calc(100% - var(--pad) * 2px * var(--s));
   aspect-ratio:1443.43/961.78;
   transform:translateY(var(--lift));
-  transition:transform .5s var(--ease);
+  /* returning to rest (see --settle-ease); while any card is hovered every
+     card moves on --lift-ease instead, just below */
+  transition:transform var(--settle-ms) var(--settle-ease);
   cursor:pointer;
   text-align:left;
   display:block;
@@ -161,6 +261,11 @@ a{color:inherit;text-decoration:none;}
 .folder:first-child:is(:hover,:focus-visible){--lift:calc(var(--front-lift) * -1px * var(--s));}
 /* …and the folders behind it rise with it, so each keeps its title showing */
 .folder:first-child:is(:hover,:focus-visible) ~ .folder{--lift:calc(var(--behind-lift) * -1px * var(--s));}
+/* the transition belongs to the state being entered: a hover arrangement is
+   entered on --lift-ease, whichever cards go up or down to make it */
+.stack:has(.folder:is(:hover,:focus-visible)) .folder{
+  transition:transform var(--lift-ms) var(--lift-ease);
+}
 .folder:focus-visible{outline:none;}
 .folder:focus-visible .folder__title{text-decoration:underline;text-underline-offset:6px;}
 
@@ -168,27 +273,202 @@ a{color:inherit;text-decoration:none;}
    cover dropped a little and the paper's edge in the gap. Card.tsx places each
    from ART_BOX so they line up to the pixel; hover cross-fades between them. */
 .folder__art{position:absolute;max-width:none;pointer-events:none;display:block;}
+
+/* ── the stitching (components/Stitch.tsx) ──────────────────────
+   Laid over the art in the panel's own box, so it follows the artwork
+   everywhere it is used — the cards, the reader's turned folder, and the
+   pieces that carry the folder past the art's end.
+
+   EVERY NUMBER IS A VARIABLE, set on :root just below. They are the Figma
+   stroke + effects panel, one for one, and components/StitchTuner.tsx edits
+   them live in dev. To change the border for good, change the defaults here —
+   nothing else reads them.
+
+   They are unitless numbers so calc() can build px out of them, and they are
+   px rather than SVG user units on purpose: in px they are the same at every
+   size, where the export's user-unit effects grew with the folder and Chrome's
+   capped filter rasterization smeared them, which washed the border out on a
+   wide window.
+
+   The drop shadow is a second copy of the path rather than CSS drop-shadow(),
+   because drop-shadow() has no spread. As a real stroke, spread is just a
+   wider thread: weight + 2 × spread, which is what spread means in Figma. */
+.folder-stitch-layer{
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  filter:var(--stitch-filter);   /* the layer blur, or none */
+}
+.folder-stitch{
+  position:absolute;      /* left/top/width/height come from artBoxStyle() */
+  display:block;
+  overflow:visible;
+  pointer-events:none;
+}
+.folder-stitch__thread{
+  fill:none;
+  /* --stitch-color comes from the folder (components/Stitch.tsx); the -override
+     is the dev panel trying one colour on all three. The override has to be the
+     outer var() because the folder's own value is set inline on the layer, which
+     would otherwise beat anything the panel can set. */
+  stroke:var(--stitch-color-override,var(--stitch-color));
+  stroke-opacity:var(--stitch-opacity);
+  stroke-width:calc(var(--stitch-weight) * 1px);
+}
+/* the shadow copy: offset, spread wider, in its own colour */
+.folder-stitch--shadow{
+  translate:calc(var(--stitch-shadow-x) * 1px) calc(var(--stitch-shadow-y) * 1px);
+  filter:var(--stitch-shadow-filter);   /* the shadow's own blur, or none */
+}
+.folder-stitch--shadow .folder-stitch__thread{
+  stroke:var(--stitch-shadow-color-override,var(--stitch-shadow-color));
+  /* the two opacities multiply, as they do in Figma: a drop shadow is cast by
+     the layer as rendered, so a 60% thread throws a 60%-of-80% shadow */
+  stroke-opacity:calc(var(--stitch-opacity) * var(--stitch-shadow-opacity));
+  stroke-width:calc((var(--stitch-weight) + var(--stitch-shadow-spread) * 2) * 1px);
+}
+
 .folder__art--hover{opacity:0;transition:opacity .22s var(--ease-soft);}
 .folder:is(:hover,:focus-visible,.is-hover) .folder__art--hover{opacity:1;}
 
-/* The title sits on the tab where the exports put it (86 / 35). The read time
-   and then the summary line up with the title's left edge and sit closer under
-   it than the frame's 87 / 160.92: the read time at 126 down (still clear of the
-   stitching below the tab), the summary 12 under it at 163. Percentages are of
-   the 1512 × 1007.5 card. */
-.folder__title{
+/* ── the heading, centred on the folder's protruding tab ──────────────
+   The box spans the tab itself and the heading is centred in it, so each
+   title sits on the middle of the tab whatever its length rather than
+   starting on a fixed left edge.
+
+   The box is 410.3 wide, centred on the midpoint of the tab's flat top —
+   panel x 137.799 → 413.729, so 275.764, which is 19.1044% of the card. That
+   puts it at 4.73815% → 33.47065%.
+
+   Both numbers come off the Figma mock: "Figma UI to Code" renders 295.27
+   wide here, which is exactly what the mock's 57.5 either side implies for a
+   410.3 box (295.27 + 115 = 410.27), and the resulting left edge lands where
+   the mock puts it. Taking the span off the outline instead — shoulder
+   inflection to shoulder inflection, 389.69 — came out 24.8 narrow and gave
+   45.1 either side.
+
+   Vertically the heading's 48 line box sits between 26.5 of padding above and
+   14.5 below — the whole 89 — so the padding and the centring say the same
+   thing and the text stays put if either changes. */
+.folder__tab{
   position:absolute;
-  left:10.05%;top:2.60%;width:21.5%;
+  left:4.73815%;top:0;
+  width:28.73249%;          /* 410.3, centred on the tab's flat top */
+  height:calc(var(--tab-h) * 1px * var(--s));
+  padding-top:calc(var(--tab-pt) * 1px * var(--s));
+  padding-bottom:calc(var(--tab-pb) * 1px * var(--s));
+  display:flex;
+  align-items:center;       /* vertical centring in what the padding leaves */
+  justify-content:center;   /* …and horizontal centring on the tab */
+}
+/* Shrink-wraps the heading, which is what lets the description below start on
+   the heading's own first letter: the description is positioned against this
+   box, so it follows the centred heading wherever that lands. */
+.folder__head{position:relative;flex:0 0 auto;}
+.folder__title{
   margin:0;font-weight:500;
-  font-size:calc(39.751px * var(--s));
-  line-height:calc(32.013px * var(--s));
+  font-size:calc(40px * var(--s));
+  line-height:calc(48px * var(--s));
   letter-spacing:-.03em;
-  white-space:nowrap;       /* longer titles run on rather than onto the summary */
+  white-space:nowrap;       /* longer titles run on rather than wrapping the tab */
   color:#fff;
 }
-.folder__dek{
+
+/* ── the description, under the heading ──────────────────────────────
+   A 656 column whose left edge is the heading's left edge — `left:0` against
+   .folder__head, which is the heading's own box. `top:100%` is the heading's
+   line box bottom, so the 52.5 gap is measured from the text, not the tab:
+   26.5 + 48 + 52.5 puts it 127 down, which is 38 below the tab's fold.
+
+   At rest it isn't there: it fades up into place when the folder is picked
+   out, which is what makes the summary read as the folder opening rather than
+   as something always printed on it. */
+/* ── the description's reveal ───────────────────────────────
+   Hovering a folder brings its description up from below, the read time a
+   beat behind it. At rest both are at 0 opacity, sitting --dek-rise /
+   --read-rise design px under their place.
+
+   Why it is built this way:
+
+   · No clip. It used to rise inside an overflow:hidden box only ~66 design px
+     tall, so ~70% of a 92px rise happened out of sight and what you saw was a
+     short settle — it didn't read as moving at all. Now the whole travel is
+     on screen and the fade does the hiding. On a folder behind the front one,
+     the folder in front still covers the lower part as it drops away, so the
+     lines also emerge from behind its edge.
+
+   · Distance. 56 design px for the description, 72 for the read time. The
+     read time travels further over the same time, so it is quicker and
+     catches up — the two close ranks as they land, which reads as one group
+     arriving rather than two separate moves.
+
+   · Curve. An ease-out cubic, cubic-bezier(.33,1,.68,1): it leaves at 3× its
+     mean speed and decelerates continuously to zero, with no second
+     acceleration. Over 56px × --s in 640ms that is ~2px a frame at its fastest
+     at 120Hz — clearly travelling, never a jump.
+
+   · Duration. 640ms, a touch longer than the folder's own .5s lift, so the
+     text finishes just after the folder settles: follow-through, not a race.
+
+   · Fade. Opacity runs over the first ~55% of the rise on the same kind of
+     curve, so the line is solid for most of its travel — you watch it move,
+     not watch it appear.
+
+   · Stagger. 30ms then 110ms: enough to see the order, short enough that it
+     doesn't read as waiting.
+
+   The numbers started from the Figma motion study (node 2476:2413); its
+   296ms/274ms ease-in-out rises read as jittery and mostly hidden, hence the
+   above. */
+.folder__body{
   position:absolute;
-  left:10.05%;top:16.18%;width:20.5%;
+  left:0;
+  top:calc(100% + var(--head-gap) * 1px * var(--s));
+  width:calc(var(--body-w) * 1px * var(--s));
+}
+.folder__dek,
+.folder__read{
+  opacity:0;
+  /* Each line on its own compositor layer, so it moves in sub-pixel steps
+     instead of being repainted and snapped to whole pixels every frame — the
+     slow end of the settle otherwise visibly stair-steps. */
+  will-change:transform,opacity;
+  backface-visibility:hidden;
+  /* Leaving: no stagger, and much quicker — the fade is gone well before the
+     drop has gone far, so it reads as the lines tucking away, not as the
+     reveal playing backwards. An ease-in, so it leaves rather than lingers. */
+  transition:
+    transform var(--reveal-out-ms) cubic-bezier(.55,0,.75,.2),
+    opacity calc(var(--reveal-out-ms) * .7) cubic-bezier(.4,0,1,1);
+}
+.folder__dek{transform:translate3d(0,calc(var(--dek-rise) * 1px * var(--s)),0);}
+.folder__read{transform:translate3d(0,calc(var(--read-rise) * 1px * var(--s)),0);}
+
+.folder:is(:hover,:focus-visible,.is-hover) :is(.folder__dek,.folder__read){
+  opacity:1;
+  transform:translate3d(0,0,0);
+}
+.folder:is(:hover,:focus-visible,.is-hover) .folder__dek{
+  transition:
+    transform var(--reveal-ms) var(--reveal-ease) 30ms,
+    opacity var(--reveal-fade-ms) var(--reveal-fade-ease) 30ms;
+}
+.folder:is(:hover,:focus-visible,.is-hover) .folder__read{
+  transition:
+    transform var(--reveal-ms) var(--reveal-ease) 110ms,
+    opacity var(--reveal-fade-ms) var(--reveal-fade-ease) 110ms;
+}
+/* Going from one folder straight to another: the old folder's lines leave a
+   little slower, so they overlap the new ones arriving and the two read as
+   one handoff rather than an out, a gap, and a separate in. The fade still
+   leads, so the old lines are mostly gone before they have dropped far. */
+.stack:has(.folder:is(:hover,:focus-visible,.is-hover))
+  .folder:not(:hover,:focus-visible,.is-hover) :is(.folder__dek,.folder__read){
+  transition:
+    transform calc(var(--reveal-out-ms) * 1.4) cubic-bezier(.55,0,.75,.2),
+    opacity var(--reveal-out-ms) cubic-bezier(.4,0,1,1);
+}
+.folder__dek{
   margin:0;font-weight:500;
   font-size:calc(18px * var(--s));
   line-height:calc(25.209px * var(--s));
@@ -196,39 +476,90 @@ a{color:inherit;text-decoration:none;}
   color:#fff;
 }
 .folder__read{
-  position:absolute;
-  left:10.05%;top:12.5%;width:20.5%;
-  margin:0;font-weight:400;
+  margin:calc(var(--body-gap) * 1px * var(--s)) 0 0;
+  font-weight:400;
   font-size:calc(14px * var(--s));
   line-height:calc(25.209px * var(--s));
   letter-spacing:.02em;
   color:#fff;
 }
+@media (prefers-reduced-motion:reduce){
+  /* no travel and no stagger — the lines just appear */
+  .folder__dek,.folder__read{transition:opacity .12s linear;transform:none;}
+  .folder:is(:hover,:focus-visible,.is-hover) :is(.folder__dek,.folder__read){
+    transition:opacity .12s linear;
+  }
+}
 
 .folder__stickers{position:absolute;inset:0;pointer-events:none;}
 .folder__stickers img{position:absolute;height:auto;max-width:none;}
 
-/* On a pick, the folders that weren't chosen run down and off the bottom
-   edge, from wherever hover had them (HomeView pins --lift first). 440ms, on a
-   gentle ease-in-out so they set off and travel smoothly rather than snapping
-   away, fading across the second half of the move. The chosen one goes at
-   once: the turning folder starts in exactly its place. */
-.view--ghost .folder{will-change:transform,opacity;}   /* on their own layers before they move */
+/* The card's front cover (components/Card.tsx). Off until this card is the one
+   picked, then it comes on over --swap-ms while the stickers go, which is the
+   whole of the switch to "<Colour> folder transition in 2nd screen.svg" — that
+   file is the panel underneath plus this one layer, down to the same bytes for
+   the panel, so there is no second artwork to cut to and nothing to line up.
+   It sits above the stitching, which it carries baked in, and below the tab,
+   which it was drawn to leave showing. */
+.folder__cover{
+  position:absolute;z-index:2;
+  display:block;pointer-events:none;
+  opacity:0;
+  /* the cover's own drop shadow, from filter4_d in "<Colour> folder transition
+     in 2nd screen.svg": dx 3, dy -9, stdDeviation 2 (a 4px CSS radius), black
+     at 25%, and the same in all three colours. It is what makes the cover sit
+     ON the folder rather than flush with it. */
+  filter:drop-shadow(calc(3px * var(--s)) calc(-9px * var(--s)) calc(4px * var(--s)) rgba(0,0,0,.25));
+}
+
+.folder__cover-art{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;}
+
+/* On a pick, the folders that weren't chosen drop down and out of the frame
+   through the bottom edge, one after another in a random order — --exit-delay
+   is set per card in HomeView from a shuffled list, --exit-stagger (50ms)
+   apart — so you see the stack come apart rather than one block slide away.
+
+   The motion, as a fall rather than a slide:
+   · An ease-in cubic, cubic-bezier(.32,0,.67,0). It sets off from rest and
+     gathers speed, so each folder visibly starts moving, and it is at its
+     fastest as it crosses the edge. An ease-in-out here would spend its last
+     third decelerating off screen, where nobody sees it, and make the visible
+     part look like it was in a hurry.
+   · No fade. They leave the frame; fading them as well made them read as
+     dissolving, not falling, and the edge already does the hiding.
+   · Each falls exactly as far as it needs to clear the edge plus its shadow
+     (--exit-dist, measured per card in HomeView), so all of them move at the
+     same pace whatever their height, and none spends time travelling off
+     screen. 100vh is only the fallback.
+
+   The one that WAS chosen stays exactly where it is: the cover fades on over
+   it (.folder__cover) while its stickers go, and only once the settle is done
+   does it turn. */
+.view--ghost .folder{will-change:transform;}   /* on their own layers, already rastered */
+.view--ghost .folder__cover{will-change:opacity;}  /* rastered too, though at 0 until a pick */
 .stack.is-exiting .folder{pointer-events:none;}
 .stack.is-exiting .folder:not(.is-chosen){
-  transition:transform .44s cubic-bezier(.45,0,.25,1),opacity .26s cubic-bezier(.4,0,.6,1) .18s;
-  /* 70vh is just past what the back folder needs to clear the bottom edge —
-     going further only made the middle of the move a blur */
-  transform:translateY(70vh);
-  opacity:0;
+  transition:transform var(--exit-ms,900ms) var(--exit-ease) var(--exit-delay,0ms);
+  transform:translate3d(0,calc(var(--lift) + var(--exit-dist,100vh)),0);
 }
-.stack.is-exiting .folder.is-chosen{transition:none;visibility:hidden;}
+.stack.is-exiting .folder.is-chosen{transition:none;}
+/* the chosen card's own changeover: stickers off, cover on, together */
+.stack.is-exiting .folder.is-chosen .folder__stickers{
+  opacity:0;
+  transition:opacity var(--swap-ms,320ms) var(--ease-soft);
+}
+.stack.is-exiting .folder.is-chosen .folder__cover{
+  opacity:1;
+  transition:opacity var(--swap-ms,320ms) var(--ease-soft);
+}
 
 /* ─────────────────────────────────────────────── reader
    Every number is the Figma frame "Frame 2 → when user selects one folder to
    read", measured at 1512 × 951, so 1 design px = 1px at that width and
    scales with --s everywhere else. */
-.view--reader{min-height:100svh;}
+/* The opened cover lies to the left of the folder and runs off the left edge,
+   as 2473:1642 has it — clipped there rather than scrolled to. */
+.view--reader{min-height:100svh;overflow-x:clip;overflow-y:visible;}
 .view--reader:focus{outline:none;}
 
 /* ── the black bar above the folder ─────────────────────────────── */
@@ -288,23 +619,31 @@ a{color:inherit;text-decoration:none;}
 /* above the reader header (z 3), so the paperclip can reach over the folder's top edge */
 .sheet{position:relative;z-index:4;}
 
-/* everything that turns on selection: folder, stickers and the paper in it.
-   The paper sits 76.3 below the folder's top (padding, not a margin on the
-   paper — a margin would collapse out of the stage and carry the folder down) */
+/* Everything that turns on selection: folder, stickers and the paper in it.
+   The box is the settle frame's (2474:2157) to the pixel — 961.78 × 1443.43 at
+   472.43 from the left and 275.87 from the top, which is 29.535 below the black
+   bar. The paper sits 23.6 inside the folder's top edge (padding, not a margin
+   on the paper — a margin would collapse out of the stage and carry the folder
+   down).
+
+   The card on the home page is 1428 wide, so at this size the turn is very
+   nearly a pure rotation: one uniform scale of 0.989 rather than the 1.469 the
+   old 1397.396-wide folder needed. Nothing is re-rastered on the way round. */
 .sheet__stage{
   position:relative;
-  width:calc(1397.396px * var(--s));
-  padding-top:calc(76.3px * var(--s));
-  padding-bottom:calc(120px * var(--s));
-  will-change:transform;
+  margin-left:calc(472.43px * var(--s));
+  margin-top:calc(29.535px * var(--s));
+  width:calc(961.78px * var(--s));
+  padding-top:calc(23.6px * var(--s));
+  padding-bottom:calc(82.6px * var(--s));
 }
 /* The folder is the closed card turned a quarter round and nothing else: the
-   1443.43 × 961.78 panel rotated, scaled to 1397.396 wide (× 1.45292), which
-   makes it 2097.2 tall. Forcing it any other shape warps it, and the paper with it. */
+   1443.43 × 961.78 panel rotated, at 1:1 — 961.78 wide, 1443.43 tall, which is
+   what the frame has. Forcing it any other shape warps it, and the paper too. */
 .folder-open{
   position:absolute;left:0;top:0;
-  width:calc(1397.396px * var(--s));
-  height:calc(2097.2px * var(--s));
+  width:calc(961.78px * var(--s));
+  height:calc(1443.43px * var(--s));
 }
 /* the illustration is landscape, the open folder portrait: lay the art out in a
    box the size of the target turned on its side, then turn it back. rotate(90deg)
@@ -312,84 +651,298 @@ a{color:inherit;text-decoration:none;}
    on the right edge, which is where the frame has it. */
 .folder-open__flat{
   position:absolute;left:0;top:0;
-  width:calc(2097.2px * var(--s));      /* the target height */
-  height:calc(1397.396px * var(--s));   /* the target width  */
+  width:calc(1443.43px * var(--s));     /* the target height */
+  height:calc(961.78px * var(--s));     /* the target width  */
   transform-origin:0 0;
   transform:rotate(90deg) translate(0,-100%);
 }
-/* The flap and the sheet under it live in the panel's own space inside __flat,
-   so they turn with everything else. The flap sits at −19.82 / 125.95 and is
-   1483.08 × 835.836; the sheet is the body area, 20 / 79.02 to 1427.4 / 961.78. */
-.folder-open__sheet{
-  position:absolute;
-  left:1.3856%;top:8.2159%;
-  width:97.5041%;height:91.7841%;
-  background:#F1EFEE;
-  border-radius:calc(6px * var(--s));
-  box-shadow:0 calc(3px * var(--s)) calc(10px * var(--s)) rgba(0,0,0,.3);
-  display:none;
+/* ── the cover ────────────────────────────────────────────────────
+   The designer's own export, drawn in the settled orientation, so it is NOT in
+   __flat's turned space: it sits in the stage's own coordinates, flush with the
+   body's left edge: 880.32 × 1483.43, the settle frame's size, and the art's
+   1792 × 3018 is that box to four decimal places, so nothing warps.
+
+   On the vertical it is flush with the folder, 0 → 1442.7, because that is
+   where the designer's own composite puts it: "<Colour> folder transition in
+   2nd screen.svg" lays the cover on the card at y 81.27 of 961.78 and 880.32
+   deep, which after the quarter turn is exactly this box. That settles what the
+   flap layer's own y in 2474:2157 (80.82 lower) could not — it would have left
+   the body's top 80.82 uncovered, with the paper starting at 23.6.
+
+   The art for it is drawn portrait and runs 40 longer than this box, so it is
+   cropped rather than stretched: on a plain panel the 2.8% never shows, and a
+   squashed grain would.
+
+   Being in stage space is also what makes the opening honest. While the stage
+   turns, the cover turns with it — it is on the folder, as it should be. Once
+   the stage is back to `none`, the cover's local axes ARE the screen's, so the
+   fold is a real vertical line and `rotateY` about it is a real hinge. The old
+   cover lived inside the rotate(90deg) box, where the depth axis was turned
+   with everything else: `perspective()` there took transform-origin for its
+   vanishing point and projected the swing into a shear, which is the keystone.
+
+   The eye goes on the wrapper as the `perspective` PROPERTY, over the centre of
+   the body it is opening off — not as a transform function inside the moving
+   element. */
+.folder-cover{
+  position:absolute;z-index:6;
+  left:0;
+  top:0;
+  width:calc(880.32px * var(--s));
+  height:calc(1443.43px * var(--s));   /* the body's own length: the fold is one edge */
+  /* The eye sits 3600 back rather than the 2000 a depth cue alone would want.
+     The cover hinges on its left edge and its free edge swings a full 880
+     toward the viewer, so at 2000 the near edge is magnified 1.77× halfway
+     through — a lot of pixels moving a long way per frame, which is the sort of
+     thing that reads as a lurch however even the curve is. At 3600 it is 1.32×:
+     still plainly a panel swinging through depth, with a third of the splay. */
+  perspective:calc(3600px * var(--s));
+  perspective-origin:50% 50%;
+  transform-style:preserve-3d;
+  pointer-events:none;
 }
-.folder-open__flap{
-  position:absolute;
-  left:-1.3732%;top:13.0956%;
-  width:102.7468%;height:86.9043%;
-  max-width:none;display:none;
-  transform-origin:50% 100%;      /* the fold is along the bottom, as on a real folder */
+/* At rest the cover is OPEN — lying flat to the left of the folder, which is
+   the state the final frame is in and what a direct visit should show. The turn
+   and the hold are the exception, not this: those put it back on the folder. */
+.folder-cover__face{
+  position:absolute;inset:0;
+  transform-origin:0 50%;         /* the fold is the body's left edge */
+  transform:rotateY(-180deg);
+  /* a card with two sides: the outside (__front) and the inside (__back) are
+     separate faces in one 3-D context, each hidden when turned away, so the
+     swing shows the outside up to 90° and the inside after it */
+  transform-style:preserve-3d;
+}
+.folder-cover__front{
+  position:absolute;inset:0;
+  overflow:hidden;                /* the bitmap's baked shadow band falls outside */
   backface-visibility:hidden;
 }
-/* beat one (FLAP_MS, off): the cover lifts and the paper under it comes into
-   view, still in the card's own orientation; only then does beat two turn it */
-.view--reader.is-opening .folder-open__sheet{display:block;}
-.view--reader.is-opening .folder-open__flap{
-  display:block;
-  animation:flap-open var(--flap-ms,400ms) cubic-bezier(.4,0,.3,1) both;
+/* The inside, which is the open sheet's left half (components/OpenFolderArt.tsx,
+   CoverBack): face-local [−1, 882.22], turned 180° about its own centre, which
+   lands it on stage [−882.22, +1] — the sheet's own place, overlapping the
+   body's half by one unit so they never meet on an anti-aliased hairline. */
+.folder-cover__back{
+  position:absolute;top:0;
+  left:calc(-1px * var(--s));
+  width:calc(883.22px * var(--s));
+  height:calc(1443.43px * var(--s));
+  overflow:hidden;
+  transform:rotateY(180deg);
+  backface-visibility:hidden;
 }
-.view--reader.is-opening :is(.paper,.stickers,.sheet__tab,.paper__clip){visibility:hidden;}
-/* hinged along the bottom fold; only to 54° and fading as it clears — taken all
-   the way over at this size it reads as a wall rising, not a folder opening */
-@keyframes flap-open{
-  from{transform:perspective(2200px) rotateX(0deg);opacity:1;}
-  40% {opacity:1;}
-  to  {transform:perspective(2200px) rotateX(-54deg);opacity:0;}
+.folder-cover__back-sheet{
+  position:absolute;left:0;top:0;
+  width:calc(1844px * var(--s));
+  height:calc(1443.43px * var(--s));
+}
+/* The cover's drop shadow, from filter4_d in "<Colour> folder transition in 2nd
+   screen.svg": dx 3, dy -9, stdDeviation 2 (a 4px CSS radius), black at 25%.
+   The quarter turn maps an offset (dx,dy) to (-dy,dx), so it is (9,3) here.
+
+   It belongs to the cover while the cover is ON the folder — that composite is
+   the closed folder, and the shadow is what lifts the cover off the body. Once
+   the cover is open it is lying flat and casts nothing, and leaving it on put a
+   dark line down the fold, which is the opposite of the one even surface the
+   open artwork shows. It is scoped to .is-turning so the change happens on a
+   class that is added before the opening starts and dropped after it ends —
+   never during it, so nothing re-rasterizes mid-swing. It is on the outside
+   face only: a filter on the face itself would flatten its 3-D context, and the
+   inside could no longer hide behind the outside. */
+.view--reader.is-turning .folder-cover__front{
+  filter:drop-shadow(calc(9px * var(--s)) calc(3px * var(--s)) calc(4px * var(--s)) rgba(0,0,0,.25));
+}
+/* The cover's own edges, mapped exactly onto the body's fold box.
+
+   The bitmap (1792 × 3018) carries a baked shadow: 26 px of it along the top
+   and 14 down the side, so its card is not its canvas. Measured by coverage
+   (alpha past the shadow's own ~25%), the card's edges are at x 2.16 → 1777.49
+   and y 26.21 → 3017.48. They have to land on the body: fold on x 0, free edge
+   on x 880.32, and the fold the body's full length, y 0 → 1443.43, or the two
+   fold corners cannot coincide. So
+
+     sx = 880.32 / 1775.33 = 0.495863     sy = 1443.43 / 2991.27 = 0.482548
+
+   and the image is placed at (−2.16·sx, −26.21·sy), 1792·sx × 3018·sy. The
+   shadow falls outside the face and is clipped; the drop shadow is the CSS one.
+   (object-fit:cover used to crop it centred instead, which put the cover's top
+   edge 7.2 above the folder — cut off — and its fold corner 19 below the
+   body's.) The 2.7% difference between the two scales is the export being
+   drawn that much longer than the folder; spread over the grain it does not
+   show, and it is what makes the corners meet. */
+.folder-cover__art{
+  position:absolute;
+  left:calc(-1.0711px * var(--s));
+  top:calc(-12.6476px * var(--s));
+  width:calc(888.5860px * var(--s));
+  height:calc(1456.3285px * var(--s));
+  display:block;max-width:none;
+}
+.view--reader:is(.is-spinning,.is-holding) .folder-cover__face{transform:rotateY(0deg);}
+/* ── the cover, in the three beats of the opening ─────────────────
+   Timings and the reason for this order are in lib/transition.ts. The short of
+   it: the cover fades in while the folder turns, sits with it for a beat at
+   90°, then swings off its fold.
+
+   `.is-turning` is all three beats at once — the cover is on the folder for
+   every one of them, and the document under it must stay covered until the
+   last one has played.
+
+   There is no stand-in sheet under the cover any more. A pale panel used to be
+   shown there for the turn and swapped for the real article on the way out;
+   but the document that belongs between the cover and the body IS the article,
+   sitting there the whole time and simply not visible because the cover is on
+   top of it. Opening the cover is the only thing that reveals it. */
+
+/* Beat one no longer fades the cover on. It can't: the card the pick hands over
+   is already wearing it — the stickers went and the cover came on back on the
+   home page, over --swap-ms, while the others were still leaving — so the
+   folder that starts turning has a cover on it from its first frame and there
+   is nothing left to arrive. Fading it in here would have been a second,
+   contradictory copy of a change that has already happened.
+
+   So beats one and two are the same thing as far as the cover is concerned: it
+   is simply on the folder, turning with it, until beat three opens it. */
+.view--reader:is(.is-spinning,.is-holding) .folder-cover__face{opacity:1;}
+
+/* Beat three: off the fold, which is the body's left edge — a vertical screen
+   line, so this is a plain `rotateY` about it and the cover falls flat to the
+   left, where 2473:1642 has it. It goes the whole 180° rather than stopping
+   short and fading out: a cover that vanishes at the upright reads as a cut,
+   and past 90° you are simply looking at the inside of it. */
+.view--reader.is-opening .folder-cover__face{
+  /* `linear` on purpose: the curve is IN the keyframes. A timing function here
+     would ease between every pair of them and step the motion. */
+  animation:cover-open var(--flap-open-ms,760ms) linear both;
+}
+/* A hand does not open a cover at an even rate, and one bezier across a flat
+   0 → 180 is why this read mechanical. This profile is the integral of an
+   angular-velocity curve rather than a shape drawn on the angle, so it is
+   smooth by construction, and it has the three things a hand actually does:
+
+     · a slow break-away — 4° in the first tenth, the stiff fold giving way
+     · a dip in speed around upright, where the cover is near its balance
+       point and almost hangs before it goes over
+     · it tips past vertical under its own weight (the quickest part of the
+       whole move is just after upright, not at the middle), then lands damped,
+       1.7° past flat, and settles back
+
+   Peak angular velocity is 1.80× the mean, and the largest step between
+   consecutive keyframes is 40°/unit — a two-phase lift-then-drop hit 530 at the
+   join, which is precisely the lurch we are avoiding. At 2.5% spacing each
+   segment is about one frame at this duration, so piecewise-linear is smooth. */
+@keyframes cover-open{
+  0%{transform:rotateY(0deg);}
+  5%{transform:rotateY(-0.69deg);}
+  10%{transform:rotateY(-4.30deg);}
+  15%{transform:rotateY(-10.33deg);}
+  20%{transform:rotateY(-19.08deg);}
+  25%{transform:rotateY(-30.31deg);}
+  30%{transform:rotateY(-43.08deg);}
+  35%{transform:rotateY(-56.09deg);}
+  40%{transform:rotateY(-68.27deg);}
+  45%{transform:rotateY(-79.39deg);}
+  50%{transform:rotateY(-90.30deg);}
+  55%{transform:rotateY(-102.40deg);}
+  60%{transform:rotateY(-116.63deg);}
+  65%{transform:rotateY(-132.60deg);}
+  70%{transform:rotateY(-148.54deg);}
+  75%{transform:rotateY(-162.26deg);}
+  80%{transform:rotateY(-172.29deg);}
+  85%{transform:rotateY(-178.49deg);}
+  87.5%{transform:rotateY(-180.38deg);}
+  90%{transform:rotateY(-181.54deg);}
+  92.5%{transform:rotateY(-181.70deg);}
+  95%{transform:rotateY(-181.12deg);}
+  97.5%{transform:rotateY(-180.34deg);}
+  100%{transform:rotateY(-180deg);}
+}
+/* and it simply stays there: the keyframe's end and the resting transform are
+   the same value, so dropping .is-opening changes nothing on screen */
+
+/* the document and everything laid on it waits under the cover. The tab is not
+   in here: it carries the card's title through the turn and stays. */
+.view--reader.is-turning :is(.paper,.stickers,.paper__clip){visibility:hidden;}
+.view--reader.is-opening :is(.paper,.paper__clip){
+  visibility:visible;
+  animation:under-cover var(--flap-open-ms,560ms) linear both;
+}
+/* held back until the cover is off the upright, then simply there — the reveal
+   is the cover moving, not the document appearing */
+@keyframes under-cover{
+  from,52%{opacity:0;}
+  to{opacity:1;}
 }
 
-/* The art stops at 2097, so a longer article carries the folder on with more of
-   the art itself (components/OpenFolderArt.tsx): the art is cut just above its
-   bottom edge, a slice of its plain lower body repeats (every other copy
-   mirrored, so the colour, grain and stitching run on without a seam), and the
-   art's real bottom edge closes it off at the end. */
-.folder-open.is-cut{clip-path:inset(-80px -80px calc(150px * var(--s)) -80px);}
-.folder-ext{
-  position:absolute;left:0;
-  width:calc(1397.396px * var(--s));
-  overflow:hidden;pointer-events:none;
-}
-.folder-ext__art{
-  position:absolute;left:0;
-  width:calc(1397.396px * var(--s));
-  height:calc(2097.2px * var(--s));
-}
-/* while it turns, the folder is just the one picture — the turn is measured off it */
-.view--reader.is-spinning .folder-open.is-cut{clip-path:none;}
-.view--reader.is-spinning .folder-ext{display:none;}
+/* ── the folder opened flat ──────────────────────────────────────
+   "<Colour> folder open.svg" (Figma 2494:4437): cover, body and tab as ONE
+   sheet, 1844 × 1443.43, with one thread round the lot and no seam where the
+   fold was. It lies over the body and runs 882.22 out to the left (1844 −
+   961.78), which is where the cover lands, and under the paper and stickers.
 
-/* The tab label is the card's title, carried into the open folder: same size
-   (39.751), weight and tracking as .folder__title, and on the same spot — the
-   card's title starts 145.06 along the tab and sits 17.36 → 63.18 across it
-   (panel units), which × 1.45292 is 210.8 from the folder's top and centred
-   on 1338.9 here. Anchored at its start, so every title lines up however long.
+   There is never a moment with two pieces on show. While the folder turns,
+   the body is quietly replaced by the sheet's right half — under the cover,
+   so all that can change is the strip of tab beside it, and it changes while
+   the whole folder is moving (that is when a change of surface goes unseen).
+   The flap's inside is the sheet's left half (CoverBack). So the moment the
+   flap is past upright, what you see is already one sheet with no fold line,
+   and when it lands there is nothing left to swap: the flap is simply hidden
+   on the same frame, over identical pixels. A direct visit (no turn) shows
+   the sheet whole from the first frame. */
+.folder-sheet{
+  position:absolute;top:0;
+  left:calc(-882.22px * var(--s));
+  width:calc(1844px * var(--s));
+  height:calc(1443.43px * var(--s));
+  pointer-events:none;
+}
+.folder-sheet__art{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible;}
+/* while it turns, only the body's half (stage x ≥ 0): the left half is the
+   flap's inside until it lands */
+.view--reader.is-turning .folder-sheet{clip-path:inset(-200px -200px -200px calc(882.22px * var(--s)));}
+/* the swap under the cover: starts with the turn, done well before it ends */
+.view--reader.is-spinning .folder-sheet{animation:sheet-under var(--sheet-under-ms,420ms) cubic-bezier(.4,0,.6,1) both;}
+@keyframes sheet-under{from{opacity:0;}to{opacity:1;}}
+/* the flap, once landed: gone on the frame it lands, over the same pixels */
+.view--reader:not(.is-turning) .folder-cover{visibility:hidden;}
+
+
+/* The tab label is the card's title, carried into the open folder, sitting
+   where the designer's own composite puts it.
+
+   Measured off "<Colour> folder transition in 2nd screen.svg": the label's ink
+   is at x 133 → 422, y 37 → 70 in panel units (its canvas has the folder at
+   x 1, so those are the raw 134 → 423 less one). The quarter turn maps panel
+   (x,y) to stage (961.78 - y, x), which puts the ink's centre at stage
+   (908.28, 277.5).
+
+   It is placed by that ink, not by its box, and that is the whole of the fix.
+   The box used to be centred on the tab — left 921.52, the tab strip's own
+   middle — but a line box is not its glyphs: Figtree's ink sits 23.95 down a
+   40.43 box, not 20.22, because the ascender is far deeper than the descender.
+   Centring the box therefore left the ink about 14 off, toward the tab's outer
+   edge, which is what read as "not centred".
+
+   So: a horizontal line rotated a quarter turn, rather than writing-mode. Both
+   put the glyphs the same way round (vertical-rl sets sideways text 90°
+   clockwise, which is what rotate(90deg) does), but this way the pre-rotation
+   box is an ordinary horizontal line whose metrics are known, so the ink can be
+   put on an exact spot: with transform-origin at 0 0, local (u,v) lands at
+   stage (left - v, top + u), and the ink's centre is (151.067, 23.946) into the
+   box. Hence left 932.226 and top 126.433. The numbers come from the font
+   itself (measureText's actualBoundingBox*), so a font change moves them.
+
    During the turn ReaderShell scales it against the folder's own growth, so it
    stays the size it was on the card the whole way round. */
 .sheet__tab{
   position:absolute;margin:0;
-  left:calc(1338.9px * var(--s));
-  top:calc(210.8px * var(--s));
-  transform:translateX(-50%);
-  transform-origin:50% 0;
-  writing-mode:vertical-rl;
+  left:calc(932.226px * var(--s));
+  top:calc(126.433px * var(--s));
+  transform:rotate(90deg);
+  transform-origin:0 0;
   white-space:nowrap;
   font-weight:500;
-  font-size:calc(39.751px * var(--s));
+  font-size:calc(40.43px * var(--s));
   line-height:1;
   letter-spacing:-.03em;
   color:#fff;
@@ -403,7 +956,7 @@ a{color:inherit;text-decoration:none;}
    edge, curls behind the folder, so it's cut away. */
 .paper__clip{
   position:absolute;z-index:4;
-  left:calc(1101.79px * var(--s));        /* paper left + width − 31.8 − 85 */
+  left:calc(739.825px * var(--s));        /* paper left + width − 31.8 − 85 */
   top:calc(-16.16px * var(--s));
   width:calc(85px * var(--s));
   clip-path:polygon(evenodd,
@@ -417,7 +970,17 @@ a{color:inherit;text-decoration:none;}
 /* ── draggable stickers ─────────────────────────────────────────── */
 /* the layer covers the whole open folder, above the paper, so stickers can be
    dragged onto the article; only the stickers themselves take the pointer */
-.stickers{position:absolute;inset:0;z-index:5;pointer-events:none;}
+/* The layer reaches 880.32 to the left of the folder — across the opened cover
+   — because that is where the reader's stickers now live. At the frame's own
+   folder size the paper fills the body (13.58 in from its edge), so the orange
+   gutter the stickers used to sit in is gone; the cover lying open beside it is
+   the orange they sit on instead. x is measured from the layer's left edge,
+   i.e. from the cover's far edge, so dragging is bounded over both. */
+.stickers{
+  position:absolute;z-index:7;pointer-events:none;   /* over the cover they lie on */
+  top:0;right:0;bottom:0;
+  left:calc(-880.32px * var(--s));
+}
 .sticker{
   position:absolute;display:block;pointer-events:auto;
   filter:drop-shadow(0 10px 16px rgba(0,0,0,.34));
@@ -425,6 +988,53 @@ a{color:inherit;text-decoration:none;}
   transition:filter .2s var(--ease-soft),scale .2s var(--ease);
 }
 .sticker:hover{scale:1.035;}
+
+/* ── stickers being stuck on ─────────────────────────────────────
+   Once the flap has landed, one at a time in a shuffled order with uneven
+   gaps (components/Stickers.tsx), each is pressed onto the folder from a
+   little height: it arrives large and soft-shadowed (a hand's height above
+   the card, the shadow wide and far below it), drops on a decelerating curve,
+   overshoots into the surface by a hair — the press — and settles. The shadow
+   travels with the height: it tightens, darkens and tucks under the sticker
+   as it lands, which is what sells the contact. A touch of turn comes out on
+   the way down, so it reads as placed by hand rather than stamped.
+
+   Timing, 420ms: drop 0 → 62% (ease-out, fast start, no bounce), press
+   62 → 80% (squash to 0.975), settle 80 → 100% (ease-in-out back to 1).
+   Opacity is done by 18%, so it never fades in on the surface; it is there,
+   in the air, and comes down.
+
+   Before the shuffle is chosen (.is-ready) and while the folder is still
+   turning, they are off. The animation's fill is backwards only: once it is
+   done the sticker's own styles (hover, the held lift) are in charge again. */
+.stickers:not(.is-ready) .sticker{visibility:hidden;}
+.view--reader:not(.is-turning) .stickers.is-ready .sticker{
+  animation:stick var(--stick-ms,420ms) linear var(--stick-delay,0ms) backwards;
+}
+@keyframes stick{
+  0%{
+    opacity:0;
+    transform:translate(calc(-6px * var(--s)),calc(-22px * var(--s))) scale(1.16) rotate(var(--stick-turn,-3deg));
+    filter:drop-shadow(0 calc(46px * var(--s)) calc(30px * var(--s)) rgba(0,0,0,.14));
+    animation-timing-function:cubic-bezier(.22,.61,.36,1);
+  }
+  18%{opacity:1;}
+  62%{
+    transform:translate(0,0) scale(1) rotate(0deg);
+    filter:drop-shadow(0 10px 16px rgba(0,0,0,.34));
+    animation-timing-function:cubic-bezier(.33,0,.67,1);
+  }
+  80%{
+    transform:translate(0,0) scale(.975) rotate(0deg);
+    filter:drop-shadow(0 6px 9px rgba(0,0,0,.4));
+    animation-timing-function:cubic-bezier(.33,0,.4,1);
+  }
+  100%{
+    opacity:1;
+    transform:translate(0,0) scale(1) rotate(0deg);
+    filter:drop-shadow(0 10px 16px rgba(0,0,0,.34));
+  }
+}
 .sticker.is-held{
   cursor:grabbing;scale:1.07;z-index:20;
   filter:drop-shadow(0 22px 26px rgba(0,0,0,.45));
@@ -432,108 +1042,99 @@ a{color:inherit;text-decoration:none;}
 }
 
 /* ── the paper the blog is written on ───────────────────────────── */
-/* Inside the folder's pocket: 76.3 below the folder's top (stage padding) and
-   64 clear of the tab. 20% wider than the frame's 843.045 — 1011.65 — so a
-   long article doesn't run too long; the body's edge is 1282.59, so
-   1282.59 − 64 − 1011.65 puts its left edge at 206.94. */
+/* Inside the folder's pocket, on the frame's own numbers: 843.045 wide, 13.58
+   in from the body's left edge and 23.6 below the folder's top (the latter is
+   the stage's padding). The body is 880.32 across, so that leaves 23.62 on the
+   tab side — 13.58 + 843.045 + 23.62. It used to be 20% wider than this, which
+   is why the folder had to be 1.45292× the frame's to hold it. */
 .paper{
-  --tooth-w:calc(11px * var(--s));
-  --tooth-h:calc(6px * var(--s));
   position:relative;z-index:3;
-  margin:0 0 0 calc(206.94px * var(--s));
-  width:calc(1011.65px * var(--s));
-  min-height:calc(1000px * var(--s));
+  margin:0 0 0 calc(13.58px * var(--s));
+  width:calc(843.045px * var(--s));
+  min-height:calc(1405px * var(--s));      /* the design's page; longer articles grow it */
   padding-bottom:calc(123px * var(--s));
-  background:#F1EFEE;
   color:var(--paper-ink);
-  /* the top and bottom edges are torn off a perforated sheet */
-  -webkit-mask-image:var(--tooth-up),var(--tooth-dn),linear-gradient(#000,#000);
-          mask-image:var(--tooth-up),var(--tooth-dn),linear-gradient(#000,#000);
-  -webkit-mask-repeat:repeat-x,repeat-x,no-repeat;
-          mask-repeat:repeat-x,repeat-x,no-repeat;
-  -webkit-mask-position:left top,left bottom,left var(--tooth-h);
-          mask-position:left top,left bottom,left var(--tooth-h);
-  -webkit-mask-size:var(--tooth-w) var(--tooth-h),var(--tooth-w) var(--tooth-h),100% calc(100% - var(--tooth-h) * 2);
-          mask-size:var(--tooth-w) var(--tooth-h),var(--tooth-w) var(--tooth-h),100% calc(100% - var(--tooth-h) * 2);
 }
-:root{
-  --tooth-up:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='6'%3E%3Cpath d='M0 6 5.5 0 11 6Z' fill='%23fff'/%3E%3C/svg%3E");
-  --tooth-dn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='6'%3E%3Cpath d='M0 0 5.5 6 11 0Z' fill='%23fff'/%3E%3C/svg%3E");
+/* The sheet itself (components/PaperSheet.tsx, lib/paper.ts), drawn under the
+   text: the design's outline, holes, speckle and margin rule, as long as the
+   paper. Its drop shadow is filter0_dn's: dx 4, dy 4, stdDeviation 2 (a 4px
+   CSS radius), black at 25%. */
+.paper__sheet{
+  position:absolute;left:0;top:0;z-index:-1;
+  width:100%;
+  overflow:visible;pointer-events:none;
+  filter:drop-shadow(calc(4px * var(--s)) calc(4px * var(--s)) calc(4px * var(--s)) rgba(0,0,0,.25));
 }
-.paper::before{   /* paper grain */
-  content:'';position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;opacity:.45;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='4'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E");
-}
+/* filter1_d: a hairline of shadow just left of each dash */
+.paper__margin{filter:drop-shadow(-1px 0 .6px rgba(23,23,23,.3));}
 
-/* punch holes, the first centred 68 down and one every 119, showing the folder */
-.paper__holes{
-  position:absolute;left:0;top:0;bottom:0;
-  width:calc(72px * var(--s));
-  display:flex;flex-direction:column;align-items:center;
-  padding-top:calc(58px * var(--s));
-  gap:calc(99px * var(--s));
-}
-.paper__holes i{
-  flex:0 0 auto;display:block;
-  width:calc(20px * var(--s));height:calc(20px * var(--s));
-  border-radius:50%;
-  background:var(--hole,#1E48CE);
-}
-.sheet[data-theme='orange'] .paper__holes i{--hole:#C2431D;}
-.sheet[data-theme='green'] .paper__holes i{--hole:#04913F;}
-
-/* the dashed margin rule the holes sit beside */
-.paper__margin{
-  position:absolute;
-  left:calc(70.357px * var(--s));
-  top:calc(4.8px * var(--s));bottom:calc(4.8px * var(--s));
-  width:1px;
-  background:repeating-linear-gradient(180deg,rgba(90,90,90,.55) 0 6px,transparent 6px 12px);
-}
-
-/* "· File #1 ·" rubber stamp, top right (the frame's spot, carried right with the wider page) */
+/* "· Declassified ·" rubber stamp, top right. Off the design: dots (r 2.19) at
+   (645.64, 67.94) and (792.03, 101.63), so it is centred on (718.84, 84.79)
+   and turned 13° down to the right; the box round it 166.8 × 40.8. Ink #1F4BD7
+   at 60%. */
 .paper__stamp{
   position:absolute;margin:0;
-  left:calc(838.6px * var(--s));
-  top:calc(48px * var(--s));
-  padding:calc(5px * var(--s)) calc(12px * var(--s));
-  transform:rotate(-8deg);
-  border:1.5px solid #5B7CF5;border-radius:calc(7px * var(--s));
+  left:calc(718.84px * var(--s));
+  top:calc(84.79px * var(--s));
+  width:calc(166.8px * var(--s));
+  height:calc(40.8px * var(--s));
+  transform:translate(-50%,-50%) rotate(13deg);
+  display:flex;align-items:center;justify-content:center;
+  gap:calc(9px * var(--s));
+  box-sizing:border-box;
+  border:calc(1.3px * var(--s)) solid currentColor;border-radius:calc(8px * var(--s));
   font-family:'American Typewriter','Courier New',ui-monospace,monospace;
   font-weight:700;
-  font-size:calc(20px * var(--s));
-  line-height:calc(26px * var(--s));
-  letter-spacing:.04em;
-  color:#5B7CF5;
+  font-size:calc(22px * var(--s));
+  line-height:1;
+  color:rgba(31,75,215,.6);
   white-space:nowrap;
-  opacity:.92;
+}
+.paper__stamp span{
+  display:block;flex:0 0 auto;
+  width:calc(4.38px * var(--s));height:calc(4.38px * var(--s));
+  border-radius:50%;background:currentColor;
+  font-size:0;
 }
 
-/* "Also find this on Medium" */
+/* "Also find this on [Me] Medium": the line's left at 116.877, the icon at
+   252.877, 52.04 (24 × 23.8), "Medium" 5 after it with a dotted underline —
+   dots 2.2 across, one every 4.93, under the word at 75.7 → 77.9. */
 .paper__also{
   position:absolute;margin:0;
   left:calc(116.877px * var(--s));
-  top:calc(51.947px * var(--s));
-  display:flex;align-items:center;gap:calc(12px * var(--s));
+  top:calc(52.04px * var(--s));
+  height:calc(23.8px * var(--s));
+  display:flex;align-items:center;gap:calc(12.75px * var(--s));
   font-family:'American Typewriter','Courier New',ui-monospace,monospace;
   font-size:calc(16px * var(--s));
   line-height:calc(24px * var(--s));
 }
-.medium{display:inline-flex;align-items:center;gap:calc(8px * var(--s));color:inherit;text-decoration:none;}
+/* each word on the design's own baseline (69.3 and 70.1), the icon centred */
+.paper__also-lead{position:relative;top:calc(.86px * var(--s));}
+.medium{display:inline-flex;align-items:center;gap:calc(5px * var(--s));color:inherit;text-decoration:none;}
 .medium span{
-  font-family:var(--font-figtree),system-ui,sans-serif;font-weight:700;
+  position:relative;
+  top:calc(.66px * var(--s));
+  font-family:var(--font-figtree),system-ui,sans-serif;font-weight:600;
   font-size:calc(16px * var(--s));
-  border-bottom:1px dotted rgba(13,13,13,.75);
 }
-.medium:hover span{border-bottom-style:solid;}
-.medium__mark{width:calc(24px * var(--s));height:calc(24px * var(--s));display:block;}
+.medium span::after{
+  content:'';position:absolute;
+  left:calc(3px * var(--s));right:calc(1px * var(--s));
+  bottom:calc(-5.5px * var(--s));height:calc(2.2px * var(--s));
+  background:radial-gradient(circle closest-side,#0D0D0D 92%,transparent) 0 0/calc(4.93px * var(--s)) 100% repeat-x;
+  transition:opacity .2s var(--ease-soft);
+}
+.medium:hover span::after{opacity:.4;}
+.medium__mark{width:calc(24px * var(--s));height:calc(23.8px * var(--s));display:block;border-radius:calc(5px * var(--s));}
 
 /* ── the article itself — POP type-scale ────────────────────────── */
 .paper__content{
   position:relative;
   margin-left:calc(116.877px * var(--s));
-  padding-top:calc(144.814px * var(--s));
-  width:calc(814.92px * var(--s));        /* the frame's 679.102, 20% wider with the page */
+  padding-top:calc(145.314px * var(--s));
+  width:calc(679.102px * var(--s));       /* the frame's own measure */
 }
 .paper__head{                                   /* Article heading 44/52 bold −2% */
   margin:0;font-weight:700;
@@ -541,30 +1142,37 @@ a{color:inherit;text-decoration:none;}
   line-height:calc(52px * var(--s));
   letter-spacing:-.02em;
 }
-.paper__date{                                   /* Body small 16/24 */
-  margin:calc(18px * var(--s)) 0 0;
+.paper__date{                                   /* Body small 16/24: "Author name • date" */
+  margin:calc(16px * var(--s)) 0 0;
   font-weight:400;
   font-size:calc(16px * var(--s));
-  line-height:calc(20px * var(--s));
+  line-height:calc(24px * var(--s));
+}
+/* the bullet: r 2, centred 6 above the baseline, 10.7 clear of either word */
+.paper__dot{
+  display:inline-block;position:relative;top:calc(-4px * var(--s));
+  width:calc(4px * var(--s));height:calc(4px * var(--s));
+  margin:0 calc(8.7px * var(--s));
+  border-radius:50%;background:currentColor;
 }
 .share{
-  margin-top:calc(30px * var(--s));
-  display:inline-flex;align-items:center;gap:calc(8px * var(--s));
+  margin-top:calc(29.5px * var(--s));
+  display:inline-flex;align-items:center;gap:calc(8.5px * var(--s));
   height:calc(36px * var(--s));
-  font-size:calc(16px * var(--s));
-  line-height:calc(24px * var(--s));
+  font-size:calc(14px * var(--s));
+  line-height:calc(20px * var(--s));
   color:var(--paper-ink);
   transition:opacity .2s var(--ease-soft);
 }
 .share:hover{opacity:.6;}
-.share svg{width:calc(16px * var(--s));height:calc(16px * var(--s));display:block;}
-.paper__hr{
+.share svg{width:calc(16px * var(--s));height:calc(16px * var(--s));display:block;margin-left:calc(-1.3px * var(--s));}
+.paper__hr{                                     /* 116.877 → 794.646, 0.5 black */
   display:block;margin-top:calc(5px * var(--s));
-  width:calc(813.32px * var(--s));height:1px;
-  background:rgba(13,13,13,.55);
+  width:calc(677.77px * var(--s));height:.5px;
+  background:#000;
 }
 
-.paper__body{margin-top:calc(30px * var(--s));}
+.paper__body{margin-top:calc(29.5px * var(--s));}
 
 /* type comes straight off the POP type-scale (node 2234:85202):
      paragraph heading 32/40 semibold −1.5%   subheading 24/32 semibold −1%
@@ -582,7 +1190,7 @@ a{color:inherit;text-decoration:none;}
   line-height:calc(32px * var(--s));
   letter-spacing:-.01em;
 }
-.paper__body p{
+.paper__body p{                                 /* Body 18/30 regular */
   font-weight:400;
   font-size:calc(18px * var(--s));
   line-height:calc(30px * var(--s));
@@ -604,6 +1212,15 @@ a{color:inherit;text-decoration:none;}
   display:block;width:100%;height:auto;
   box-shadow:0 10px 24px rgba(0,0,0,.22);
 }
+/* A diagram drawn on the page: no shadow, and its flat background vanishes.
+   The files are baked so their background is pure white (the 1.04 lift that
+   was a CSS filter is in the pixels now: one effect to composite instead of
+   two), and multiply makes white take the paper's own colour and speckle,
+   while the boxes and type stay as they are. */
+.paper__body .figure--on-paper img{
+  box-shadow:none;
+  mix-blend-mode:multiply;
+}
 .paper__body figcaption{
   font-size:calc(16px * var(--s));
   line-height:calc(24px * var(--s));
@@ -621,6 +1238,144 @@ a{color:inherit;text-decoration:none;}
 .paper__body li + li{margin-top:0;}
 .paper__body figcaption{margin-top:calc(10px * var(--s));}
 
+/* media still to come (lib/content.ts, 'slot'): an empty frame of the piece's
+   own proportions, ruled in pencil, saying what goes there */
+.paper__body > .slot{
+  margin:calc(40px * var(--s)) 0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:calc(6px * var(--s));
+  width:100%;box-sizing:border-box;
+  border:calc(1.5px * var(--s)) dashed rgba(13,13,13,.28);
+  border-radius:calc(12px * var(--s));
+  background:rgba(13,13,13,.035);
+  color:rgba(13,13,13,.55);
+  text-align:center;
+}
+.slot__kind{
+  font-family:'American Typewriter','Courier New',ui-monospace,monospace;
+  font-size:calc(14px * var(--s));line-height:calc(20px * var(--s));
+  letter-spacing:.08em;text-transform:uppercase;
+}
+.slot__label{
+  font-size:calc(16px * var(--s));line-height:calc(24px * var(--s));
+  padding:0 calc(24px * var(--s));
+}
+
+/* ── a video on the retro set (components/TvPlayer.tsx) ─────────────
+   The set's art is cropped to the set (viewBox 121 5 696 588) and fills the
+   column; the screen sits at its own place in it, in percentages of that box:
+   x 148.623 → 791.157, y 33.910 → 519.141. */
+/* --tv-scale sizes it against the column: 1 is the full column, the largest
+   it goes; smaller sits centred (the TV tuner, components/SizeTuner.tsx) */
+:root{--tv-scale:.61;}
+.paper__body > .tvplayer{
+  position:relative;margin:calc(40px * var(--s)) auto;
+  width:calc(100% * min(var(--tv-scale), 1));aspect-ratio:696 / 588;
+}
+/* out of reach of the article's own figure rules (full-width, shadowed) */
+.paper__body .tvplayer img{box-shadow:none;max-width:none;}
+.tvplayer__set,.tvplayer__glare{
+  position:absolute;inset:0;width:100%;height:100%;display:block;
+  pointer-events:none;user-select:none;
+}
+.tvplayer__glare{z-index:3;}
+.tvplayer__screen{
+  position:absolute;z-index:1;
+  left:3.9688%;top:4.9167%;width:92.3181%;height:82.5222%;
+  overflow:hidden;background:#090201;
+  -webkit-mask:url(/assets/ui/tv-screen.svg) 0 0/100% 100% no-repeat;
+          mask:url(/assets/ui/tv-screen.svg) 0 0/100% 100% no-repeat;
+}
+.paper__body .tvplayer :is(.tvplayer__video,.tvplayer__cover){
+  position:absolute;inset:0;width:100%;height:100%;box-shadow:none;
+  object-fit:cover;display:block;
+}
+/* the cover frame at half strength under the play button; it goes as the
+   video starts and doesn't come back until it has played through */
+.tvplayer__cover{
+  opacity:.5;pointer-events:none;
+  transition:opacity .24s cubic-bezier(.4,0,.2,1);
+}
+.tvplayer:not(.is-cover) .tvplayer__cover{opacity:0;}
+/* paused part-way: the frame it stopped on, dimmed to the cover's 50% */
+.tvplayer__video{transition:opacity 300ms cubic-bezier(.22,.61,.36,1);}
+.tvplayer.is-playing .tvplayer__video{transition-duration:220ms;}
+.tvplayer.is-cover .tvplayer__video{opacity:0;}
+.tvplayer.is-paused .tvplayer__video{opacity:.5;}
+
+/* The tube. Grain: a hard black-and-white speck tile, overlaid, jumping to a
+   new spot 12 times a second (steps, no glide — film grain doesn't drift).
+   Scanlines: a 3px pitch of faint dark rules. Vignette: the corners of the
+   glass falling off. Together they put the picture on an old set's tube. */
+.tvplayer__tube{
+  position:absolute;inset:-50%;z-index:1;pointer-events:none;
+  background:url(/assets/ui/tv-grain.png) 0 0/calc(128px * var(--s)) auto repeat;
+  mix-blend-mode:overlay;opacity:.32;
+  animation:tv-grain .5s steps(6) infinite;
+}
+.tvplayer__screen::after{
+  content:'';position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:
+    radial-gradient(ellipse 75% 70% at 50% 48%,transparent 58%,rgba(0,0,0,.42) 100%),
+    repeating-linear-gradient(180deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px);
+}
+@keyframes tv-grain{
+  0%{transform:translate(0,0);}
+  17%{transform:translate(-7%,4%);}
+  33%{transform:translate(5%,-9%);}
+  50%{transform:translate(-11%,-3%);}
+  67%{transform:translate(9%,7%);}
+  83%{transform:translate(-3%,11%);}
+  100%{transform:translate(0,0);}
+}
+/* the grain only crawls while the video plays: on the cover or paused it
+   holds a frame, so the page isn't re-blending the screen 12 times a second
+   while you scroll past */
+.tvplayer:not(.is-playing) .tvplayer__tube{animation-play-state:paused;}
+@media (prefers-reduced-motion:reduce){ .tvplayer__tube{animation:none;} }
+
+/* the whole screen is the button; the play mark sits in its middle */
+.tvplayer__hit{
+  position:absolute;z-index:2;
+  left:3.9688%;top:4.9167%;width:92.3181%;height:82.5222%;
+  border-radius:4%;
+  display:flex;align-items:center;justify-content:center;
+  padding:0;border:0;background:none;cursor:pointer;
+}
+.tvplayer__hit:focus-visible{outline:2px solid #fff;outline-offset:-6px;}
+/* The play mark. Its art carries its own soft shadow and glow (three
+   blurs), so it gets no CSS filter on top, and it is put on its own layer
+   once (will-change) so that scaling and fading it moves a finished bitmap
+   instead of re-blurring the art every frame — that re-blur was the shudder.
+   Only opacity and transform ever change, on one shared curve, never an
+   overshoot, so an interrupted move simply turns round from where it is.
+
+     press play   it lifts off: 1 → 1.12 and gone, 220ms — out of the way
+                  as the picture comes up behind it
+     press pause  it settles back: 1.12 → 1 and in, 300ms, slower than it
+                  left, so it arrives rather than pops
+     hover        1 → 1.04 over 240ms, only while it is showing */
+.paper__body .tvplayer .tvplayer__play{
+  width:23%;height:auto;display:block;
+  transform:scale(1);
+  will-change:transform,opacity;
+  backface-visibility:hidden;
+  transition:
+    opacity 300ms cubic-bezier(.22,.61,.36,1),
+    transform 300ms cubic-bezier(.22,.61,.36,1);
+}
+.tvplayer:not(.is-playing) .tvplayer__hit:hover .tvplayer__play{
+  transform:scale(1.04);
+  transition-duration:240ms;
+}
+.paper__body .tvplayer.is-playing .tvplayer__play{
+  opacity:0;
+  transform:scale(1.12);
+  transition:
+    opacity 180ms cubic-bezier(.4,0,1,1),
+    transform 220ms cubic-bezier(.4,0,.2,1);
+}
+
 /* the TV (components/Tv.tsx) */
 .paper__body .tv{display:block;width:100%;max-width:calc(620px * var(--s));height:auto;margin:0 auto;overflow:visible;box-shadow:none;}
 
@@ -636,17 +1391,30 @@ a{color:inherit;text-decoration:none;}
 .spark{width:calc(20.655px * var(--s));height:calc(20.655px * var(--s));display:block;}
 
 /* ── selection → rotation ───────────────────────────────────────── */
-html[data-spinning],html[data-spinning] body{overflow:hidden;}
+/* the page stays put for all three beats, not just the turn — a 2,500px page
+   mustn't sweep across the screen while the folder is still opening */
+html[data-turning],html[data-turning] body{overflow:hidden;}
 /* a 2,500px page mustn't sweep across the screen mid-turn */
-.view--reader.is-spinning .paper{
-  max-height:calc(2097.2px * var(--s) - 76.3px * var(--s));
+.view--reader.is-turning .paper{
+  max-height:calc(1443.43px * var(--s) - 23.6px * var(--s));
   overflow:hidden;
 }
-.view--reader.is-spinning .next{visibility:hidden;}
+.view--reader.is-turning .next{visibility:hidden;}
+/* …and the stage no longer than the folder. Its 82.6 of bottom padding (room
+   under the article at rest) made it run past the folder's end mid-turn, and
+   the open sheet under the cover, stretched to the stage's length, poked out
+   past the folder's bottom as a second strip of folder — off to the right as
+   the card turns — from the frame the turn began. */
+.view--reader.is-turning .sheet__stage{padding-bottom:0;}
 /* while it turns, the folder passes over the black bar instead of being sliced
    by it — which also keeps the header text hidden until the folder is clear */
 .view--reader.is-spinning .reader__bar{z-index:1;}
-.view--reader.is-spinning .sheet{z-index:5;}
+/* While the cover swings, its free edge comes toward the viewer and, in
+   perspective, reaches well above the folder's own top. It is let through,
+   over the header and its text, as a real flap would: the bar stays below the
+   sheet (z 3 against 5) instead of being lifted over it, which used to slice
+   the flap off flat along the bar's edge for the whole first half of the swing. */
+.view--reader.is-turning .sheet{z-index:5;}
 
 /* ── the header text arriving (components/GlyphText.tsx) ────────────
    Each letter turns up broken — clipped to a narrow band of itself — and the
@@ -661,12 +1429,29 @@ html[data-spinning],html[data-spinning] body{overflow:hidden;}
   line-height:normal;          /* the box starts at the measured top of the letter */
   white-space:pre;
 }
-.view--reader.is-revealing .glyph{
-  animation:glyph-in var(--dur,260ms) linear var(--d,0ms) both;
-}
 /* The finished state leaves generous room round each letter: Awesome Serif is a
    slanted, swashy italic whose strokes reach well past their own box, and a
    tight clip shaved them thin until the plain text came back. */
+/* The whole header arrives as one: back link, title, description, rule and
+   read time fade up together, as the folder comes round to 90°, in a single
+   smooth move. No element appears before the others and nothing jumps: they
+   all start from nothing (a start at 50% is itself a jump, and on the thin
+   rule it read as a pop), on an ease-out whose launch is soft (1.67x the mean
+   rather than 2.8x), so the first frames are a gentle rise and the rest a
+   long settle. 250ms wait, 650ms fade, both scaled with the turn
+   (--reveal-k); ends at 900, inside .is-revealing's 960. */
+.view--reader.is-revealing :is(.back,.reader__title,.reader__dek,.reader__rule,.reader__read){
+  animation:head-in calc(900ms * var(--reveal-k,1)) linear both;
+}
+@keyframes head-in{
+  0%     {opacity:0;}
+  27.78% {opacity:0;animation-timing-function:cubic-bezier(.3,.5,.3,1);}
+  100%   {opacity:1;}
+}
+/* The letters no longer break in band by band: that is a second, busier
+   motion on top of the fade, and it is what made the text look like it was
+   popping in. They are whole and ride the header's fade. */
+.view--reader.is-revealing .glyph{animation:none;}
 @keyframes glyph-in{
   0%  {clip-path:var(--band);opacity:0;}
   14% {clip-path:var(--band);opacity:1;}
@@ -714,14 +1499,15 @@ html[data-spinning],html[data-spinning] body{overflow:hidden;}
   .reader__dek{width:auto;font-size:16px;line-height:26px;}
   .reader__read{font-size:14px;margin-top:8px;}
   .sheet__stage{width:100%;padding-top:0;}
-  .folder-open,.folder-ext,.sheet__tab,.paper__clip,.stickers{display:none;}
+  .folder-open,.folder-sheet,.sheet__tab,.paper__clip,.stickers{display:none;}
   .paper{margin:0 auto;width:100%;}
   .paper__content{margin-left:0;padding:28px 20px 0;width:auto;}
   .paper__head{font-size:30px;line-height:36px;}
   .paper__hr{width:100%;}
   .paper__also,.paper__stamp{position:static;transform:none;margin:0 20px;}
   .paper__stamp{width:fit-content;margin-top:20px;}
-  .paper__holes,.paper__margin{display:none;}
+  .paper__sheet{display:none;}
+  .paper{background:#F8F7F4;}
   .paper__body p,.paper__body ol,.paper__body ul{font-size:16px;line-height:26px;}
   .paper__body h2{font-size:24px;line-height:32px;}
   .next__inner{flex-direction:column;}
@@ -731,4 +1517,188 @@ html[data-spinning],html[data-spinning] body{overflow:hidden;}
 
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.01ms !important;transition-duration:.01ms !important;}
+}
+
+/* ── Bento grid of in-house motion ──────────────────────────────────────────
+   Every number is the Figma frame's ("Bento grid reference", 655 × 333):
+     four blocks 232.5 × 157 in two columns at x 0 and 248.5, y 0 and 173
+     one tall block 158 × 333 at x 497
+     gaps of 16 both ways; the left stack is 330 tall, the tall block 333
+   --u is one Figma pixel, as a share of the grid's width, so the grid is
+   655 × 333 at full size and keeps those exact proportions when the paper
+   is scaled down. Corners are 13, read off the reference image (40 of 700). */
+.paper__body > .bento{
+  container-type:inline-size;
+  width:calc(655px * var(--s));max-width:100%;
+  margin:calc(40px * var(--s)) auto;
+}
+.paper__body > .bento + *{margin-top:calc(40px * var(--s));}
+.bento__grid{
+  --u:calc(100cqw / 655);
+  position:relative;
+  height:calc(333 * var(--u));
+}
+.bento__tile{
+  position:absolute;overflow:hidden;
+  width:calc(232.5 * var(--u));height:calc(157 * var(--u));
+  border-radius:calc(13 * var(--u));
+  background:#0d0d0d;
+  /* keeps the rounded clip on Safari while the video is composited */
+  isolation:isolate;
+}
+.bento__tile--orb{left:0;top:0;background:#000;}
+.bento__tile--number{left:calc(248.5 * var(--u));top:0;background:#2d1100;}
+.bento__tile--nav{left:0;top:calc(173 * var(--u));container-type:size;}
+.bento__tile--pay{left:calc(248.5 * var(--u));top:calc(173 * var(--u));}
+.bento__tile--swipe{left:calc(497 * var(--u));top:0;width:calc(158 * var(--u));height:calc(333 * var(--u));}
+.paper__body .bento__video{
+  display:block;width:100%;height:100%;
+  object-fit:cover;
+  box-shadow:none;max-width:none;
+}
+
+/* the bottom-nav clip is only the foot of a phone screen, so it is set in a
+   drawn phone that runs off the tile's top, like the reference. Units are the
+   reference's pixels in a 700-wide tile (--pu, its own unit, so it doesn't
+   clash with the grid's --u). */
+.bento__tile--nav{--pu:calc(100cqw / 700);}
+.bento__phone{
+  position:absolute;
+  left:calc(83 * var(--pu));width:calc(535 * var(--pu));
+  bottom:calc(170 * var(--pu));height:calc(640 * var(--pu));
+  box-sizing:border-box;
+  border:calc(3 * var(--pu)) solid #c8c8c8;
+  border-radius:calc(78 * var(--pu));
+  background:#050505;
+  box-shadow:inset 0 0 0 calc(1.5 * var(--pu)) #3a3a3a;
+}
+.bento__screen{
+  position:absolute;
+  left:calc(19 * var(--pu));right:calc(19 * var(--pu));bottom:calc(19 * var(--pu));top:0;
+  overflow:hidden;
+  border-radius:0 0 calc(58 * var(--pu)) calc(58 * var(--pu));
+  background:#09090b;
+}
+.bento__screen .bento__video{
+  position:absolute;left:0;bottom:0;
+  height:auto;object-fit:initial;
+}
+
+/* ── "From a reference video" diagram ───────────────────────────────────────
+   The Figma frame is 543 × 263; --u is one of its pixels, as a share of the
+   diagram's width, so it is 543 wide at full size and keeps its proportions
+   when the paper scales down. Insides are shares of each frame, measured off
+   the reference image. The background is left clear, so the arrows and the
+   Gemini mark sit straight on the paper. */
+.paper__body > .refdiag{
+  container-type:inline-size;
+  width:calc(543px * var(--s));max-width:100%;
+  margin:calc(40px * var(--s)) auto;
+}
+.paper__body > .refdiag + *{margin-top:calc(40px * var(--s));}
+.refdiag__stage{
+  --u:calc(100cqw / 543);
+  position:relative;
+  height:calc(263 * var(--u));
+}
+.refdiag__frame{
+  position:absolute;overflow:hidden;
+  box-sizing:border-box;
+  border:calc(2.5 * var(--u)) solid #CACACA;
+  border-radius:calc(6 * var(--u));
+  background:#000;
+  isolation:isolate;
+}
+.refdiag__frame--motion{left:0;top:0;width:calc(137 * var(--u));height:calc(107 * var(--u));}
+.refdiag__frame--still{left:0;top:calc(156 * var(--u));width:calc(137 * var(--u));height:calc(107 * var(--u));background:#3a0a06;}
+.refdiag__frame--window{
+  left:calc(322 * var(--u));top:calc(45 * var(--u));
+  width:calc(221 * var(--u));height:calc(168 * var(--u));
+  border-width:calc(2 * var(--u));
+  border-radius:calc(15 * var(--u));
+  background:#0B0B0B;
+}
+.paper__body .refdiag img,
+.paper__body .refdiag__video{
+  display:block;width:100%;height:100%;
+  object-fit:cover;
+  box-shadow:none;max-width:none;
+}
+/* the window's traffic lights: centres at 6.4%, 9.5% and 12.5% across, 8.7%
+   down; each 2.1% of the window wide */
+.refdiag__light{
+  position:absolute;top:calc(8.7% - 2.3 * var(--u));
+  width:calc(4.6 * var(--u));height:calc(4.6 * var(--u));
+  border-radius:50%;
+}
+.refdiag__light--close{left:calc(6.4% - 2.3 * var(--u));background:#FF5F57;}
+.refdiag__light--min{left:calc(9.5% - 2.3 * var(--u));background:#FEBC2E;}
+.refdiag__light--max{left:calc(12.5% - 2.3 * var(--u));background:#28C840;}
+/* the canvas the coded orb runs in */
+.refdiag__canvas{
+  position:absolute;
+  left:21.45%;top:10.3%;width:57.1%;height:74.6%;
+  overflow:hidden;
+  border-radius:calc(18.75 * var(--u));
+  background:#000;
+}
+.refdiag__ink{
+  position:absolute;inset:0;width:100%;height:100%;
+  overflow:visible;pointer-events:none;
+}
+.refdiag__gemini{
+  font-family:var(--font-figtree),system-ui,sans-serif;
+  font-size:23px;font-weight:450;
+  fill:#3C4043;
+  letter-spacing:-.01em;
+}
+
+
+/* ── Result: codebase → the app on a phone ──────────────────────────────────
+   On the reference image's grid, 1629 × 1181: the codebase box and arrow are
+   its left 1060; the phone (983 × 2000) is the placeholder's full height,
+   580.4 wide, centred on it at x 1347.5. Screen, island: shares of the phone. */
+:root{--size-result:.81;}
+/* --size-result is its share of the text column (the Result slider): under 1
+   it shrinks, over 1 it reaches into the paper's margins; either way the
+   margin keeps it centred on the column */
+.paper__body > .result{
+  position:relative;
+  width:calc(100% * var(--size-result));
+  margin-left:calc((1 - var(--size-result)) * 50%);
+  aspect-ratio:1629 / 1181;
+  margin-top:calc(40px * var(--s));margin-bottom:calc(40px * var(--s));
+}
+.paper__body > .result + *{margin-top:calc(40px * var(--s));}
+.paper__body .result img{box-shadow:none;max-width:none;}
+.paper__body .result__flow{
+  position:absolute;left:0;top:0;
+  width:calc(1060 / 1629 * 100%);height:auto;
+}
+.result__phone{
+  position:absolute;top:0;
+  left:calc(1057.3 / 1629 * 100%);
+  width:calc(580.4 / 1629 * 100%);
+  height:100%;
+}
+.paper__body .result__mockup{
+  position:absolute;inset:0;width:100%;height:100%;
+}
+.result__screen{
+  position:absolute;
+  left:calc(48 / 983 * 100%);top:calc(48 / 2000 * 100%);
+  width:calc(878 / 983 * 100%);height:calc(1908 / 2000 * 100%);
+  overflow:hidden;
+  border-radius:14.2% / 6.55%;
+  background:#0B0B0B;
+}
+.paper__body .result__screen video{
+  display:block;width:100%;height:100%;
+  object-fit:cover;
+  box-shadow:none;max-width:none;
+}
+.paper__body .result__island{
+  position:absolute;
+  left:calc(342 / 983 * 100%);top:calc(64 / 2000 * 100%);
+  width:calc(290 / 983 * 100%);height:auto;
 }

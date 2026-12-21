@@ -3,28 +3,52 @@ import type { StickerSpot } from './content';
 /* The folder artwork, from the Figma hand-off, as WebP-backed SVGs.
    panel        the folder with its tab — the closed card
    hover        the designer's composite: cover dropped a little, paper in the gap
-   flap         the front cover on its own (for the cover-lift beat, switched off)
+   flap         the front cover on its own, in the card's own orientation
+   cover        the same cover as the designer's new export, drawn in the
+                settled orientation: 880.32 × 1483.43 design px (2666 × 4490,
+                i.e. 3.027×), which is the box the settle frame puts it in
+   coverFlat    the very same flap, turned a quarter back into the CARD's
+                orientation (fold along the bottom). It is cut from `cover`'s
+                own pixels — content box x 2.16→1777.49, y 26.21→3017.48,
+                turned 90° counter-clockwise onto 1443.43 × 880.32 — so the
+                flap that fades on over the picked card and the one the reader
+                turns are one texture and one outline, and nothing changes at
+                the handover. Neither carries a baked border: the flap's one
+                thread is drawn over both (components/Stitch.tsx, CoverStitch),
+                and both have square fold corners.
    The green set is the orange one recoloured (scripts aren't kept; see README). */
 export const CARD_W = 1443.43; // the panel itself, design px
 export const CARD_H = 961.78;
 
-export type CardArtSet = { base: string; hover: string; flap: string };
+/* fold: the same panel with its bottom edge — the fold — square-cornered. A
+   folded edge has no radius; the reader turns this one, under a cover whose
+   fold corners are square too, so the two meet as one hard corner. */
+export type CardArtSet = { base: string; hover: string; flap: string; cover: string; coverFlat: string; fold: string };
 
 export const CARD_ART: Record<string, CardArtSet> = {
   'motion-to-code': {
     base: '/assets/folder/panel-blue.svg',
     hover: '/assets/folder/panel-blue-hover.svg',
     flap: '/assets/folder/flap-blue.svg',
+    cover: '/assets/folder/flap-reader-blue.webp',
+    coverFlat: '/assets/folder/flap-card-blue.webp',
+    fold: '/assets/folder/panel-blue-fold.svg',
   },
   'figma-ui-to-code': {
     base: '/assets/folder/panel-orange.svg',
     hover: '/assets/folder/panel-orange-hover.svg',
     flap: '/assets/folder/flap-orange.svg',
+    cover: '/assets/folder/flap-reader-orange.webp',
+    coverFlat: '/assets/folder/flap-card-orange.webp',
+    fold: '/assets/folder/panel-orange-fold.svg',
   },
   'ai-image-catalogue-cleaning': {
     base: '/assets/folder/panel-green.svg',
     hover: '/assets/folder/panel-green-hover.svg',
     flap: '/assets/folder/flap-green.svg',
+    cover: '/assets/folder/flap-reader-green.webp',
+    coverFlat: '/assets/folder/flap-card-green.webp',
+    fold: '/assets/folder/panel-green-fold.svg',
   },
 };
 
@@ -36,13 +60,42 @@ export function cardArt(slug: string): CardArtSet {
    canvas size and where the panel sits in it — that keeps the default and the
    hover on the same spot to the pixel.   [canvas w, canvas h, panel x, panel y] */
 export const ART_BOX: Record<string, [number, number, number, number]> = {
-  '/assets/folder/panel-blue.svg': [1473, 989, 4, 19],
+  /* the three panels are the "New folder images" exports, repacked WebP-backed:
+     one 1444 × 962 canvas with the panel at 0 / 0 and no shadow padding, the
+     same in all three colours. The stitching in them is a real vector path at
+     40% with a blur and a drop shadow, not baked into the bitmap. */
+  '/assets/folder/panel-blue.svg': [1444, 962, 0, 0],
+  '/assets/folder/panel-blue-fold.svg': [1444, 962, 0, 0],
   '/assets/folder/panel-orange.svg': [1444, 962, 0, 0],
+  '/assets/folder/panel-orange-fold.svg': [1444, 962, 0, 0],
   '/assets/folder/panel-green.svg': [1444, 962, 0, 0],
+  '/assets/folder/panel-green-fold.svg': [1444, 962, 0, 0],
   '/assets/folder/panel-blue-hover.svg': [1489, 989, 20, 19],
   '/assets/folder/panel-orange-hover.svg': [1484, 962, 20, 0],
   '/assets/folder/panel-green-hover.svg': [1484, 962, 20, 0],
 };
+
+/* Where the flat cover sits on the card, in panel units [y, width, height].
+
+   The same box for all three, and an exact one: the cover's fold IS the
+   panel's bottom edge, so its bottom is the panel's bottom (961.78), its two
+   sides are the panel's sides (0 → 1443.43), and it is 880.32 deep, which puts
+   its free edge at 961.78 − 880.32 = 81.46. Turned a quarter round, that is
+   the reader cover's box to the unit (x 0 → 880.32, y 0 → 1443.43), so the
+   card that starts the turn and the folder it ends as are the same shape.
+   (The exports were nudged per colour by up to a unit either way — orange
+   0.97 short of the fold and 0.73 narrow, blue 0.67 past it and 0.39 wide —
+   which is what kept the two fold corners from sitting on each other.) */
+const COVER_FLAT: [number, number, number] = [961.78 - 880.32, 1443.43, 880.32];
+export const COVER_FLAT_BOX: Record<string, [number, number, number]> = {
+  orange: COVER_FLAT,
+  green: COVER_FLAT,
+  blue: COVER_FLAT,
+};
+
+export function coverFlatBox(theme: string): [number, number, number] {
+  return COVER_FLAT_BOX[theme] ?? COVER_FLAT_BOX.orange;
+}
 
 /* Sticker placement, in design px on the 1443.43 × 961.78 panel. The PNGs carry
    their own tilt, so only position and width come from the Figma slot. */

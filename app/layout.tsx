@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import { awesomeSerif, figtree } from './fonts';
 import Scale from '@/components/Scale';
+import StitchTuner from '@/components/StitchTuner';
+import TurnTuner from '@/components/TurnTuner';
+import { HandoffTuner, ResultTuner, TvTuner } from '@/components/SizeTuner';
 import { fitScript } from '@/lib/fit';
 import { BLOGS } from '@/lib/content';
 import './globals.css';
@@ -24,6 +27,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <Scale folders={BLOGS.length} />
         {children}
+        {/* the dashed-border tuner, development only — never in a build */}
+        {process.env.NODE_ENV === 'development' ? <StitchTuner /> : null}
+        {process.env.NODE_ENV === 'development' ? <TurnTuner /> : null}
+        {process.env.NODE_ENV === 'development' ? <TvTuner /> : null}
+        {process.env.NODE_ENV === 'development' ? <HandoffTuner /> : null}
+        {process.env.NODE_ENV === 'development' ? <ResultTuner /> : null}
       </body>
     </html>
   );
