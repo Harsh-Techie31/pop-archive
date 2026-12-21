@@ -1,5 +1,5 @@
 /* ──────────────────────────────────────────────────────────────
-   POP Archive — content
+   POP Writes — content
    Edit this file to change blogs. Nothing else needs to change.
 
    Each blog:

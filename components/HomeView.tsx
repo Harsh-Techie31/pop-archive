@@ -191,7 +191,7 @@ export default function HomeView() {
       {/* trimmed and scaled by --mshift / --mk (lib/fit.ts) so the stack fits the window height */}
       <div className="masthead">
         <div className="masthead__inner">
-          <h1 className="masthead__word">Archive</h1>
+          <h1 className="masthead__word">Writes</h1>
           <div className="masthead__veil" aria-hidden="true" />
           <img
             className="masthead__logo"

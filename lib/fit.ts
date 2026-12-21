@@ -2,7 +2,7 @@
 
    --s           design px → real px. The design is drawn at 1512 wide.
    --mshift      design px trimmed off the empty space above the logo
-   --mk          scale for the logo + "Archive" masthead
+   --mk          scale for the logo + "Writes" masthead
    --mh          the masthead's height in design px (where the folder stack starts)
    --front-lift  how far (design px) the front folder rises on hover
 
@@ -13,7 +13,7 @@
 
    On hover, the front folder rises until FRONT_CONTENT of it is on screen,
    never less than the Figma 57.71. The folders behind rise with it so each
-   keeps a STRIP showing (its title), never over "Archive". If the window is
+   keeps a STRIP showing (its title), never over "Writes". If the window is
    too short for both, the front folder shows less (down to FRONT_MIN, its
    text), then the strips get thinner (down to STRIP_MIN).
 

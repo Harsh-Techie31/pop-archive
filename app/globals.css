@@ -172,8 +172,8 @@ a{color:inherit;text-decoration:none;}
 .view--ghost.is-syncing::after{transition:none !important;}
 .view--home.is-leaving .masthead{opacity:0;}
 /* Geometry is the Figma frame, 1 design px = 1px at 1512 wide.
-   Archive sits underneath; a #171717 ellipse with a 109.03 layer blur sits over it;
-   the pop logo floats on top, overlapping Archive by 23px. */
+   Writes sits underneath; a #171717 ellipse with a 109.03 layer blur sits over it;
+   the pop logo floats on top, overlapping Writes by 23px. */
 .masthead{
   position:relative;
   flex:0 0 auto;
@@ -190,11 +190,14 @@ a{color:inherit;text-decoration:none;}
 .masthead__word{
   position:absolute;margin:0;
   /* 60px of padding all round so the gradient fill covers every glyph pixel;
-     the box is offset by the same 60 so the text still lands at 395.48 / 211.84 */
-  left:calc(335.484px * var(--s));
+     the box is offset by the same 60 so the text's top still lands at 211.84.
+     The box is centred on the page (756) and the word centred in it, so any
+     word sits under the logo, not on a fixed left edge. */
+  left:calc(338px * var(--s));
   top:calc(151.841px * var(--s));
   width:calc(836px * var(--s));
   padding:calc(60px * var(--s));
+  text-align:center;
   font-family:var(--font-serif),Georgia,serif;font-style:italic;font-weight:700;
   font-size:calc(256.061px * var(--s));
   line-height:calc(206.215px * var(--s));

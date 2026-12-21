@@ -9,7 +9,7 @@ import { BLOGS } from '@/lib/content';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: { default: 'POP Archive', template: '%s — POP Archive' },
+  title: { default: 'POP Writes', template: '%s — POP Writes' },
 };
 
 export const viewport: Viewport = {
