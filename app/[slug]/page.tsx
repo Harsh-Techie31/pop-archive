@@ -7,6 +7,7 @@ import OpenFolderArt, { CoverBack } from '@/components/OpenFolderArt';
 import Article from '@/components/Article';
 import Stickers from '@/components/Stickers';
 import { CoverStitch } from '@/components/Stitch';
+import { NarrowBlank } from '@/components/Card';
 import PaperSheet from '@/components/PaperSheet';
 import ReaderShell from '@/components/ReaderShell';
 import GlyphText from '@/components/GlyphText';
@@ -39,6 +40,8 @@ export default async function ReaderPage({ params }: Props) {
   return (
     // keyed so moving to the next blog remounts it and plays the turn again
     <ReaderShell key={blog.slug} slug={blog.slug}>
+      {/* the open sheet's grain, wide screens only (components/OpenFolderArt.tsx) */}
+      <link rel="preload" as="image" href="/assets/folder/grain.webp" media="(min-width: 901px)" />
       {/* the black bar above the folder */}
       <header className="reader__bar">
         <Link className="back" href="/">
@@ -65,7 +68,9 @@ export default async function ReaderPage({ params }: Props) {
             <div className="folder-cover__face">
               {/* outside: the flap, its own thread, square at the fold */}
               <div className="folder-cover__front">
-                <img className="folder-cover__art" src={art.cover} alt="" draggable={false} />
+                <NarrowBlank>
+                  <img className="folder-cover__art" src={art.cover} alt="" draggable={false} />
+                </NarrowBlank>
                 <CoverStitch src={art.base} orient="reader" />
               </div>
               {/* inside: the open sheet's left half (components/OpenFolderArt.tsx) */}
@@ -74,7 +79,9 @@ export default async function ReaderPage({ params }: Props) {
           </div>
           <p className="sheet__tab">{blog.title}</p>
           <Stickers list={blog.stickers} />
-          <img className="paper__clip" src="/assets/ui/clip.png" alt="" aria-hidden="true" />
+          <NarrowBlank>
+            <img className="paper__clip" src="/assets/ui/clip.webp" alt="" aria-hidden="true" />
+          </NarrowBlank>
 
           <article className="paper">
             <PaperSheet />
@@ -85,7 +92,7 @@ export default async function ReaderPage({ params }: Props) {
               <p className="paper__also">
                 <span className="paper__also-lead">Also find this on</span>
                 <a className="medium" href={blog.medium} target="_blank" rel="noopener noreferrer">
-                  <img className="medium__mark" src="/assets/ui/medium.png" alt="" draggable={false} />
+                  <img className="medium__mark" src="/assets/ui/medium.webp" alt="" draggable={false} />
                   <span>Medium</span>
                 </a>
               </p>

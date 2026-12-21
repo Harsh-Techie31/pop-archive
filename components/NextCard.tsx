@@ -42,7 +42,7 @@ export default function NextCard({ next }: { next: Blog }) {
         data-theme={next.theme}
         aria-label={`Read ${next.title}`}
       >
-        <ArtImg src={cardArt(next.slug).base} />
+        <ArtImg src={cardArt(next.slug).base} sizes="(max-width: 900px) 92vw, min(711px, 47vw)" lazy />
         <Stitch src={cardArt(next.slug).base} />
         <StickerLayer list={END_STICKERS_BY_SLUG[next.slug] ?? END_STICKERS} box={END_CARD_BOX} />
       </Link>

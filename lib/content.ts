@@ -167,6 +167,8 @@ const CATALOGUE: Block[] = [
   {
     type: 'image',
     src: '/assets/media/catalogue/three-phases.webp',
+    width: 1436,
+    height: 382,
     alt: 'Three pipelines: core editing, automated QC, and failure re-editing, feeding a production-ready catalogue',
     caption: 'Three pipelines, one loop: edit → QC → re-edit what failed.',
   },
@@ -188,6 +190,8 @@ const CATALOGUE: Block[] = [
   {
     type: 'image',
     src: '/assets/media/catalogue/phase-1-edit.webp',
+    width: 2048,
+    height: 668,
     alt: 'The Phase 1 n8n workflow',
     caption: 'Phase 1: sheet → filter → loop → fetch both images → Gemini edit → Supabase → back to the sheet.',
   },
@@ -204,6 +208,8 @@ const CATALOGUE: Block[] = [
   {
     type: 'image',
     src: '/assets/media/catalogue/phase-2-qc.webp',
+    width: 1700,
+    height: 440,
     alt: 'The Phase 2 QC workflow in n8n',
     caption: 'Phase 2: one Gemini check per image, split into passed and failed.',
   },
@@ -220,6 +226,8 @@ const CATALOGUE: Block[] = [
   {
     type: 'image',
     src: '/assets/media/catalogue/phase-3-re-edit.webp',
+    width: 2100,
+    height: 724,
     alt: 'The Phase 3 re-editing workflow in n8n',
     caption: 'Phase 3: the failure reason goes back into the prompt.',
   },
@@ -245,9 +253,9 @@ export const BLOGS: Blog[] = [
     theme: 'green',
     /* in the strip left of the paper (0 → 207 design px); drag them anywhere */
     stickers: [
-      { src: '/assets/stickers/gemini.png', x: 516, y: 56,  w: 166 },
-      { src: '/assets/stickers/bloom.png',  x: 508, y: 270, w: 180 },
-      { src: '/assets/stickers/n8n.png',    x: 500, y: 492, w: 192 },
+      { src: '/assets/stickers/gemini.webp', x: 516, y: 56,  w: 166 },
+      { src: '/assets/stickers/bloom.webp',  x: 508, y: 270, w: 180 },
+      { src: '/assets/stickers/n8n.webp',    x: 500, y: 492, w: 192 },
     ],
     blocks: CATALOGUE,
   },
@@ -263,9 +271,9 @@ export const BLOGS: Blog[] = [
     /* design px from the folder's top-left, in the strip left of the paper
        (0 → 207) since the page was widened; drag them anywhere */
     stickers: [
-      { src: '/assets/stickers/bloom.png',  x: 500, y: 52,  w: 193.35 },
-      { src: '/assets/stickers/motion.png', x: 518, y: 282, w: 161.02 },
-      { src: '/assets/stickers/figma.png',  x: 536, y: 492, w: 125.44 },
+      { src: '/assets/stickers/bloom.webp',  x: 500, y: 52,  w: 193.35 },
+      { src: '/assets/stickers/motion.webp', x: 518, y: 282, w: 161.02 },
+      { src: '/assets/stickers/figma.webp',  x: 536, y: 492, w: 125.44 },
     ],
     blocks: [
       {
@@ -393,9 +401,9 @@ export const BLOGS: Blog[] = [
     medium: 'https://medium.com/',
     theme: 'orange',
     stickers: [
-      { src: '/assets/stickers/figma.png', x: 522, y: 56,  w: 149.49 },
-      { src: '/assets/stickers/arc.png',   x: 518, y: 290, w: 159.14 },
-      { src: '/assets/stickers/bloom.png', x: 534, y: 500, w: 125.44 },
+      { src: '/assets/stickers/figma.webp', x: 522, y: 56,  w: 149.49 },
+      { src: '/assets/stickers/arc.webp',   x: 518, y: 290, w: 159.14 },
+      { src: '/assets/stickers/bloom.webp', x: 534, y: 500, w: 125.44 },
     ],
     blocks: [...PLACEHOLDER_INTRO, ...PLACEHOLDER_PROBLEM],
   },

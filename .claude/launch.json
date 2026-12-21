@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
       "port": 4178
+    },
+    {
+      "name": "pop-archive-prod",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["next", "start", "-p", "4179"],
+      "port": 4179
     }
   ]
 }

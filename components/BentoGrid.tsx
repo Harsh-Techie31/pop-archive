@@ -48,7 +48,7 @@ function Clip({ clip }: { clip: BentoClip }) {
       muted
       loop
       playsInline
-      preload="auto"
+      preload="none"
       disablePictureInPicture
       aria-label={clip.label}
     />

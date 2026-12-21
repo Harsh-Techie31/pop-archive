@@ -3,7 +3,7 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import { BLOGS } from '@/lib/content';
-import { HOME_STICKERS, cardArt } from '@/lib/art';
+import { ART_SIZES, HOME_STICKERS, NARROW, artSrcSet, cardArt } from '@/lib/art';
 import { reducedMotion, setPending } from '@/lib/transition';
 import { exitSpan, readTurnVars, settleCssVars } from '@/lib/turnVars';
 import { CardArt, CardCover, StickerLayer } from './Card';
@@ -13,7 +13,7 @@ export default function HomeView() {
   const main = useRef<HTMLElement>(null);
   const busy = useRef(false);
   /* the copy of this view that floats over the reader during a pick, built
-     ahead of the click (see makeGhost) */
+     on the press (see prime / makeGhost) */
   const ghostRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -25,10 +25,18 @@ export default function HomeView() {
        turn used to play in one or two frames. Decoded here, at idle, the turn
        starts on art that is already in the raster cache. */
     const warm = () => {
+      // the narrow reader has no folder to turn, so there is nothing to warm
+      if (window.matchMedia(NARROW).matches) return;
       for (const b of BLOGS) {
         const art = cardArt(b.slug);
         for (const src of [art.fold, art.cover]) {
           const img = new Image();
+          // the same candidate the reader's <img> will pick, not the largest
+          const set = artSrcSet(src);
+          if (set) {
+            img.sizes = ART_SIZES;
+            img.srcset = set;
+          }
           img.src = src;
           void img.decode?.().catch(() => {});
         }
@@ -38,23 +46,6 @@ export default function HomeView() {
       ? window.requestIdleCallback(warm, { timeout: 2000 })
       : window.setTimeout(warm, 400);
 
-    /* Build the ghost now, not on the click. A fresh copy's folders are new
-       compositor layers, and their art — SVGs carrying large embedded bitmaps —
-       takes several frames to rasterize. Built on the click, those frames
-       showed the folders with no art: only the dashed border (drawn inline,
-       so instant) and the titles, which read as the border being left behind
-       while the folder moved. Built here and kept up, all but invisible, its
-       layers are already rastered by the time anyone picks. */
-    /* Drawing it costs about as much as drawing the page did on load, so it is
-       left until the browser is idle — not stacked on the first paint, and
-       not on a hover that has already started. */
-    const build = () => {
-      if (main.current && !ghostRef.current) ghostRef.current = makeGhost(main.current, 'ghost');
-    };
-    const ghostIdle = window.requestIdleCallback
-      ? window.requestIdleCallback(build, { timeout: 1500 })
-      : window.setTimeout(build, 800);
-
     // old links used #slug — send them to the real page
     const legacy = window.location.hash.slice(1);
     if (legacy && BLOGS.some((b) => b.slug === legacy)) router.replace(`/${legacy}`);
@@ -62,8 +53,6 @@ export default function HomeView() {
     return () => {
       if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
       else window.clearTimeout(idle);
-      if (window.cancelIdleCallback) window.cancelIdleCallback(ghostIdle);
-      else window.clearTimeout(ghostIdle);
       // a warm ghost nobody picked; one that is mid-exit removes itself
       if (ghostRef.current?.classList.contains('is-warm')) ghostRef.current.remove();
       ghostRef.current = null;
@@ -187,6 +176,14 @@ export default function HomeView() {
     setTimeout(go, Math.max(0, turn.settleMs - 90));
   }
 
+  /* The copy is built on the press, which lands ~100ms before the click, not
+     kept in the page: kept up it doubled every folder's layers and was
+     composited over the page on every hover frame. Its art is the same,
+     already-decoded bitmaps as the page's, so it is drawn on its first frame. */
+  function prime() {
+    if (!busy.current && main.current && !ghostRef.current) ghostRef.current = makeGhost(main.current, 'ghost');
+  }
+
   const n = BLOGS.length;
 
   return (
@@ -196,7 +193,14 @@ export default function HomeView() {
         <div className="masthead__inner">
           <h1 className="masthead__word">Archive</h1>
           <div className="masthead__veil" aria-hidden="true" />
-          <img className="masthead__logo" src="/assets/folder/pop-logo.svg" alt="POP" />
+          <img
+            className="masthead__logo"
+            src="/assets/folder/pop-logo-991.webp"
+            srcSet="/assets/folder/pop-logo-496.webp 496w, /assets/folder/pop-logo-991.webp 991w"
+            sizes="17vw"
+            alt="POP"
+            fetchPriority="high"
+          />
         </div>
       </div>
 
@@ -217,6 +221,7 @@ export default function HomeView() {
                 '--behind-lift': i ? `var(--behind-lift-${i}, 0)` : 0,
               } as CSSProperties
             }
+            onPointerDown={prime}
             onClick={(e) => choose(b.slug, e.currentTarget)}
           >
             {/* the default art only — the hover composite (cover dropped, darker band) is left off */}

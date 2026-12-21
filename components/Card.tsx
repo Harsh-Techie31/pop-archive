@@ -1,6 +1,6 @@
 /* plain <img>: the art is positioned in % of the card, not sized by next/image */
 import type { StickerSpot } from '@/lib/content';
-import { ART_BOX, CARD_H, CARD_W, cardArt, coverFlatBox } from '@/lib/art';
+import { ART_BOX, ART_SIZES, BLANK_GIF, CARD_H, CARD_W, NARROW, artSrcSet, cardArt, coverFlatBox } from '@/lib/art';
 import Stitch, { CoverStitch } from './Stitch';
 
 /* where an export's canvas sits on the card box — the stitch overlay is laid
@@ -17,16 +17,45 @@ export function artBoxStyle(src: string) {
 }
 
 /* one export, placed so its panel lands exactly on the card box */
-export function ArtImg({ src, className = '' }: { src: string; className?: string }) {
-  return (
+export function ArtImg({
+  src,
+  className = '',
+  sizes = ART_SIZES,
+  wideOnly = false,
+  lazy = false,
+}: {
+  src: string;
+  className?: string;
+  sizes?: string;
+  /* not drawn in the narrow layout, so not downloaded there either */
+  wideOnly?: boolean;
+  lazy?: boolean;
+}) {
+  const srcSet = artSrcSet(src);
+  const img = (
     <img
       className={`folder__art ${className}`.trim()}
       src={src}
+      srcSet={srcSet}
+      sizes={srcSet ? sizes : undefined}
       alt=""
       aria-hidden="true"
       draggable={false}
+      loading={lazy ? 'lazy' : undefined}
       style={artBoxStyle(src)}
     />
+  );
+  return wideOnly ? <NarrowBlank>{img}</NarrowBlank> : img;
+}
+
+/* <picture> whose narrow source is a 1px gif: the browser picks it under 900px
+   and never fetches the real file */
+export function NarrowBlank({ children }: { children: React.ReactNode }) {
+  return (
+    <picture>
+      <source media={NARROW} srcSet={BLANK_GIF} />
+      {children}
+    </picture>
   );
 }
 
@@ -74,7 +103,16 @@ export function CardCover({ slug, theme }: { slug: string; theme: string }) {
         height: `${((h / CARD_H) * 100).toFixed(4)}%`,
       }}
     >
-      <img className="folder__cover-art" src={art.coverFlat} alt="" draggable={false} />
+      {/* only seen once a card is picked: kept out of the way of the first paint */}
+      <img
+        className="folder__cover-art"
+        src={art.coverFlat}
+        srcSet={[1024, 1536].map((w) => `${art.coverFlat.replace(/\.webp$/, `-${w}.webp`)} ${w}w`).concat(`${art.coverFlat} 2048w`).join(', ')}
+        sizes={ART_SIZES}
+        alt=""
+        draggable={false}
+        fetchPriority="low"
+      />
       {/* the same thread the reader's cover carries, turned with it */}
       <CoverStitch src={art.base} orient="card" />
     </span>

@@ -75,7 +75,7 @@ export const STITCH_COLOURS: Record<string, StitchColour> = {
   blue: { thread: '#2256EF', shadow: '#0007C4' },
 };
 
-/* '/assets/folder/panel-orange.svg' -> the orange pair. Falls back to the
+/* '/assets/folder/panel-orange-2888.webp' -> the orange pair. Falls back to the
    plain white-on-black thread if a panel ever lands without a colour. */
 export function stitchColour(src: string): StitchColour {
   const hue = src.match(/panel-(orange|green|blue)/)?.[1];
@@ -213,12 +213,15 @@ function dashRun(run: Seg[], half: number): string {
   let out = '';
   for (let i = 0; i < n; i++) {
     const s0 = half + gap + i * (DASH + gap);
-    const pts: string[] = [];
-    const steps = 8; // straight dashes come out as one line; on the arcs, eight chords of 1 unit
-    for (let k = 0; k <= steps; k++) {
-      const [x, y] = pointOn(run, s0 + (DASH * k) / steps);
-      pts.push(`${f3(x)} ${f3(y)}`);
-    }
+    const steps = 8; // on the arcs, eight chords of 1 unit
+    const raw: [number, number][] = [];
+    for (let k = 0; k <= steps; k++) raw.push(pointOn(run, s0 + (DASH * k) / steps));
+    // a dash on a straight run is just its two ends — 9 collinear points draw
+    // the same line and made every page's HTML several times larger
+    const [ax, ay] = raw[0];
+    const [bx, by] = raw[steps];
+    const straight = raw.every(([x, y]) => Math.abs((bx - ax) * (y - ay) - (by - ay) * (x - ax)) < 1e-6);
+    const pts = (straight ? [raw[0], raw[steps]] : raw).map(([x, y]) => `${f3(x)} ${f3(y)}`);
     out += 'M' + pts.join('L');
   }
   return out;

@@ -4,6 +4,22 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } fro
 import { ArtImg } from './Card';
 import Stitch, { OpenStitch } from './Stitch';
 import { OPEN_BOX, OPEN_FILL, OPEN_FILL_AXIS, openOutline } from '@/lib/stitch';
+import { NARROW } from '@/lib/art';
+
+/* The grain is an SVG <image>, which loads whether or not the sheet is shown,
+   and the narrow layout never shows it — so it is only put in on wide screens.
+   The page preloads it for those (app/[slug]/page.tsx), so it is not late. */
+function useWide() {
+  const [wide, setWide] = useState(false);
+  useLayoutEffect(() => {
+    const mq = window.matchMedia(NARROW);
+    const sync = () => setWide(!mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+  return wide;
+}
 
 /* The open folder in the reader, in two forms:
 
@@ -95,7 +111,7 @@ export function CoverBack({ src }: { src: string }) {
 function Flat({ src }: { src: string }) {
   return (
     <div className="folder-open__flat">
-      <ArtImg src={src} />
+      <ArtImg src={src} wideOnly />
       <Stitch src={src} square />
     </div>
   );
@@ -114,7 +130,9 @@ function Flat({ src }: { src: string }) {
    body's half is the body's grain to the pixel (nothing changes at the swap). */
 const GRAIN = { x: 882.22 - 34.4707, y: -51.2258, w: 1030.71, h: 1545.88 };
 function GrainDefs({ id }: { id: string }) {
+  const wide = useWide();
   const { w, h } = GRAIN;
+  if (!wide) return <pattern id={id} patternUnits="userSpaceOnUse" width={2 * w} height={2 * h} />;
   const tile = (sx: number, sy: number) => (
     <image
       key={`${sx}${sy}`}

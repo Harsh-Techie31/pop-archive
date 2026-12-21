@@ -1,6 +1,11 @@
 import type { StickerSpot } from './content';
 
-/* The folder artwork, from the Figma hand-off, as WebP-backed SVGs.
+/* The folder artwork, from the Figma hand-off.
+   panel / fold are the hand-off SVGs flattened to WebP at 1×, 1.5× and 2× by
+   Chrome itself (same pixels). The SVGs carried a 2731 × 4096 grain bitmap plus
+   masks, blurs and a colour-burn blend, so every redraw at a new size cost
+   25–275ms and ~45MB of decoded memory each; a plain bitmap costs neither.
+   The source SVGs stay in public/assets/folder to re-export from.
    panel        the folder with its tab — the closed card
    hover        the designer's composite: cover dropped a little, paper in the gap
    flap         the front cover on its own, in the card's own orientation
@@ -27,34 +32,51 @@ export type CardArtSet = { base: string; hover: string; flap: string; cover: str
 
 export const CARD_ART: Record<string, CardArtSet> = {
   'motion-to-code': {
-    base: '/assets/folder/panel-blue.svg',
+    base: '/assets/folder/panel-blue-2888.webp',
     hover: '/assets/folder/panel-blue-hover.svg',
     flap: '/assets/folder/flap-blue.svg',
     cover: '/assets/folder/flap-reader-blue.webp',
     coverFlat: '/assets/folder/flap-card-blue.webp',
-    fold: '/assets/folder/panel-blue-fold.svg',
+    fold: '/assets/folder/panel-blue-fold-2888.webp',
   },
   'figma-ui-to-code': {
-    base: '/assets/folder/panel-orange.svg',
+    base: '/assets/folder/panel-orange-2888.webp',
     hover: '/assets/folder/panel-orange-hover.svg',
     flap: '/assets/folder/flap-orange.svg',
     cover: '/assets/folder/flap-reader-orange.webp',
     coverFlat: '/assets/folder/flap-card-orange.webp',
-    fold: '/assets/folder/panel-orange-fold.svg',
+    fold: '/assets/folder/panel-orange-fold-2888.webp',
   },
   'ai-image-catalogue-cleaning': {
-    base: '/assets/folder/panel-green.svg',
+    base: '/assets/folder/panel-green-2888.webp',
     hover: '/assets/folder/panel-green-hover.svg',
     flap: '/assets/folder/flap-green.svg',
     cover: '/assets/folder/flap-reader-green.webp',
     coverFlat: '/assets/folder/flap-card-green.webp',
-    fold: '/assets/folder/panel-green-fold.svg',
+    fold: '/assets/folder/panel-green-fold-2888.webp',
   },
 };
 
 export function cardArt(slug: string): CardArtSet {
   return CARD_ART[slug] ?? CARD_ART['motion-to-code'];
 }
+
+/* the flattened art's three widths, for srcset — a phone takes the 1444 */
+const RASTER_WIDTHS = [1444, 2166, 2888];
+export function artSrcSet(src: string): string | undefined {
+  const m = src.match(/^(.*)-2888\.webp$/);
+  return m ? RASTER_WIDTHS.map((w) => `${m[1]}-${w}.webp ${w}w`).join(', ') : undefined;
+}
+
+/* how wide the art is drawn: the home card is 1428 of 1512, the reader's turned
+   folder 1443.43 of 1512 */
+export const ART_SIZES = '96vw';
+
+/* Under this width the reader is a single column with no folder to turn
+   (globals.css), so the turn's art is swapped for a 1px gif there and never
+   downloaded. */
+export const NARROW = '(max-width: 900px)';
+export const BLANK_GIF = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 /* Every export pads its canvas differently for its shadow, so this carries the
    canvas size and where the panel sits in it — that keeps the default and the
@@ -64,12 +86,12 @@ export const ART_BOX: Record<string, [number, number, number, number]> = {
      one 1444 × 962 canvas with the panel at 0 / 0 and no shadow padding, the
      same in all three colours. The stitching in them is a real vector path at
      40% with a blur and a drop shadow, not baked into the bitmap. */
-  '/assets/folder/panel-blue.svg': [1444, 962, 0, 0],
-  '/assets/folder/panel-blue-fold.svg': [1444, 962, 0, 0],
-  '/assets/folder/panel-orange.svg': [1444, 962, 0, 0],
-  '/assets/folder/panel-orange-fold.svg': [1444, 962, 0, 0],
-  '/assets/folder/panel-green.svg': [1444, 962, 0, 0],
-  '/assets/folder/panel-green-fold.svg': [1444, 962, 0, 0],
+  '/assets/folder/panel-blue-2888.webp': [1444, 962, 0, 0],
+  '/assets/folder/panel-blue-fold-2888.webp': [1444, 962, 0, 0],
+  '/assets/folder/panel-orange-2888.webp': [1444, 962, 0, 0],
+  '/assets/folder/panel-orange-fold-2888.webp': [1444, 962, 0, 0],
+  '/assets/folder/panel-green-2888.webp': [1444, 962, 0, 0],
+  '/assets/folder/panel-green-fold-2888.webp': [1444, 962, 0, 0],
   '/assets/folder/panel-blue-hover.svg': [1489, 989, 20, 19],
   '/assets/folder/panel-orange-hover.svg': [1484, 962, 20, 0],
   '/assets/folder/panel-green-hover.svg': [1484, 962, 20, 0],
@@ -100,14 +122,14 @@ export function coverFlatBox(theme: string): [number, number, number] {
 /* Sticker placement, in design px on the 1443.43 × 961.78 panel. The PNGs carry
    their own tilt, so only position and width come from the Figma slot. */
 export const STICKER = {
-  bloom: '/assets/stickers/bloom.png',
-  figma: '/assets/stickers/figma.png',
-  motion: '/assets/stickers/motion.png',
-  arc: '/assets/stickers/arc.png',
-  clip: '/assets/stickers/clip.png',
+  bloom: '/assets/stickers/bloom.webp',
+  figma: '/assets/stickers/figma.webp',
+  motion: '/assets/stickers/motion.webp',
+  arc: '/assets/stickers/arc.webp',
+  clip: '/assets/stickers/clip.webp',
   /* made from the official marks (via dashboardicons.com): die-cut white border, creases, tilt */
-  n8n: '/assets/stickers/n8n.png',
-  gemini: '/assets/stickers/gemini.png',
+  n8n: '/assets/stickers/n8n.webp',
+  gemini: '/assets/stickers/gemini.webp',
 } as const;
 
 export const HOME_STICKERS: Record<string, StickerSpot[]> = {

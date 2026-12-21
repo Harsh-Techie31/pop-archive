@@ -26,7 +26,7 @@ export default function ReferenceDiagram({ label }: { label: string }) {
           <Loop src={`${M}blob.mp4`} poster={`${M}blob.webp`} />
         </div>
         <div className="refdiag__frame refdiag__frame--still">
-          <img src={`${M}orb-still.webp`} alt="" decoding="async" draggable={false} />
+          <img src={`${M}orb-still.webp`} alt="" loading="lazy" decoding="async" draggable={false} />
         </div>
         <div className="refdiag__frame refdiag__frame--window">
           <span className="refdiag__light refdiag__light--close" />
@@ -82,7 +82,7 @@ function Loop({ src, poster }: { src: string; poster: string }) {
       muted
       loop
       playsInline
-      preload="auto"
+      preload="none"
       disablePictureInPicture
       aria-hidden="true"
     />

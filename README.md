@@ -74,13 +74,24 @@ Drop images and video into **`public/assets/media/`** and reference them from th
 
 ## The artwork
 
-`public/assets/folder/`, from the Figma hand-off as WebP-backed SVGs:
+`public/assets/folder/`, from the Figma hand-off:
 
 | File | What it is |
 | --- | --- |
-| `panel-<colour>.svg` | the folder with its tab — the closed card, and the open folder in the reader |
+| `panel-<colour>-{1444,2166,2888}.webp` | the folder with its tab — the closed card (what the site loads) |
+| `panel-<colour>-fold-{1444,2166,2888}.webp` | the same with a square fold, turned into the reader's folder |
+| `panel-<colour>.svg`, `panel-<colour>-fold.svg` | the hand-off sources the WebPs are flattened from |
 | `panel-<colour>-hover.svg` | the designer's composite: cover dropped a little, the paper's edge in the gap |
 | `flap-<colour>.svg` | the front cover on its own (for the cover-lift beat, switched off) |
+
+**The site never loads the panel SVGs.** Each one carries a 2731 × 4096 grain bitmap
+plus masks, blurs and a colour-burn blend, so the browser spent 25–275ms (and ~45MB of
+memory) redrawing each one at every new size — the main cause of the choppy hover and
+open. They are flattened by Chrome itself to WebP at 1×, 1.5× and 2× (identical pixels)
+and served with `srcset`, so a phone downloads the 1444 one. **After re-exporting a panel
+SVG, re-flatten it** (render the SVG in Chrome at 1444 × 962 at device scale 1, 1.5 and 2
+with a transparent background, save WebP q86) — editing the SVG alone changes nothing on
+the site. The same goes for `pop-logo.svg` → `pop-logo-{496,991}.webp`.
 
 The panel is **1443.43 × 961.78** with a **79.02** tab. Each export pads its canvas
 differently for its shadow, which is what `ART_BOX` in `lib/art.ts` carries, so the default
@@ -95,11 +106,10 @@ Per the hand-off, the orange set is itself a recoloured stand-in until the real 
 
 ## Home
 
-- **Background.** Two faint future-retro layers behind the masthead and folders
-  (`.view--home::before` / `::after` in `app/globals.css`): a blueprint dot grid with drafting
-  lines every fifth dot, and a sunburst of thin rays from the "pop" logo that fades out before the
-  folders. The sunburst follows the logo when the masthead trims and scales on short windows, and
-  both fade with the masthead when a folder is picked.
+- **Background.** A sunburst of thin rays from the "pop" logo behind the masthead
+  (`.view--home::after` in `app/globals.css`) that fades out before the folders. It follows the
+  logo when the masthead trims and scales on short windows, and fades with the masthead when a
+  folder is picked.
 - **The stack.** The front folder is `BLOGS[0]`. The Figma hover: the picked card lifts 57.71,
   any card in front of it drops 76.29. Two CSS rules do it for any number of cards.
 - **Hover art.** Cards keep their default art on hover and just lift. The hover composites
@@ -126,9 +136,10 @@ The folder starts turning the instant it's clicked:
   the two is clear of the edge right as the 300ms settle ends, so neither is still falling
   when the turn starts. Each falls exactly as far as it needs to clear the edge. The reader
   is a different page, so `HomeView` floats a copy of the home page over the reader while
-  they go. The copy is built at idle after load and kept up at 0.2% opacity so its folder art
-  is already drawn: built on the click, the art took several frames to draw and the folders
-  showed only their dashed borders. Whatever hover had moved the cards to is copied onto it
+  they go. The copy is built on the press (pointerdown, ~100ms before the click lands), not
+  kept in the page: kept up, it doubled every folder's layers and was composited over the
+  page on every hover frame. Its art is the same already-decoded bitmaps as the page's, so
+  it is drawn from its first frame. Whatever hover had moved the cards to is copied onto it
   on the click, so nothing snaps back.
 - The masthead and the rays **fade together where they stand**, 300ms ease-out (`--fade-ease`),
   landing together with the exit as the settle ends.
@@ -196,6 +207,26 @@ falls back to Courier elsewhere; self-host it if the site needs to match off a M
    rows, then a `[data-theme]` `--bed` colour and hole colour in `app/globals.css`.
 3. The home stack, the reader and the next-blog card all read from `BLOGS`; the next-blog card
    wraps round to the first blog after the last.
+
+## Keeping it light
+
+The site has to open smoothly on any phone. These are the rules that keep it there (each one
+fixed a measured stall or a wasted download):
+
+- **No SVG with embedded bitmaps, filters, masks or blend modes in an `<img>`.** Flatten it to
+  WebP (see The artwork). Plain vector SVGs (icons, the TV set) are fine.
+- **Images as WebP, at no more than 2× their largest display size.** Stickers and the clip are
+  WebP; PNGs were 4–6× heavier.
+- **Article images get `width`/`height` and `loading="lazy"`** (Article.tsx does this) — the
+  size stops the page jumping (and the paper redrawing) when they arrive.
+- **Looping clips use `preload="none"`**; `useLoopingVideos` starts them a screen and a half
+  before they scroll in, which is what loads them.
+- **Anything the narrow layout (≤900px) hides is not downloaded there**: wrap its `<img>` in
+  `NarrowBlank` (components/Card.tsx), which serves a 1px gif under 900px.
+- **Don't keep hidden copies of the page around** (the pick's copy is built on the press), and
+  **only write CSS variables on `:root` when they change** (lib/fit.ts) — every write restyles
+  the whole page.
+- Fonts are WOFF2.
 
 ## Dev-only tuners
 

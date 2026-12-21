@@ -43,6 +43,7 @@ export default function Article({ blocks }: { blocks: Block[] }) {
                   alt={bl.alt ?? ''}
                   width={bl.width}
                   height={bl.height}
+                  loading="lazy"
                   decoding="async"
                 />
                 {bl.caption && <figcaption>{bl.caption}</figcaption>}

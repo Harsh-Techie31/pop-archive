@@ -21,9 +21,9 @@ export default function ResultPhone({ label }: { label: string }) {
 
   return (
     <div ref={ref} className="result" role="img" aria-label={label}>
-      <img className="result__flow" src={`${M}codebase-arrow.webp`} alt="" draggable={false} />
+      <img className="result__flow" src={`${M}codebase-arrow.webp`} alt="" loading="lazy" draggable={false} />
       <div className="result__phone">
-        <img className="result__mockup" src={`${M}phone.webp`} alt="" draggable={false} />
+        <img className="result__mockup" src={`${M}phone.webp`} alt="" loading="lazy" draggable={false} />
         <div className="result__screen">
           <video
             src={`${M}orb-phone.mp4`}
@@ -31,12 +31,12 @@ export default function ResultPhone({ label }: { label: string }) {
             muted
             loop
             playsInline
-            preload="auto"
+            preload="none"
             disablePictureInPicture
             aria-hidden="true"
           />
         </div>
-        <img className="result__island" src={`${M}island.webp`} alt="" draggable={false} />
+        <img className="result__island" src={`${M}island.webp`} alt="" loading="lazy" draggable={false} />
       </div>
     </div>
   );

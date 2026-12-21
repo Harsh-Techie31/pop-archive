@@ -242,6 +242,9 @@ a{color:inherit;text-decoration:none;}
   width:calc(100% - var(--pad) * 2px * var(--s));
   aspect-ratio:1443.43/961.78;
   transform:translateY(var(--lift));
+  /* kept on its own layer, so a hover moves a finished bitmap instead of
+     promoting (and redrawing) the folder on every hover start */
+  will-change:transform;
   /* returning to rest (see --settle-ease); while any card is hovered every
      card moves on --lift-ease instead, just below */
   transition:transform var(--settle-ms) var(--settle-ease);
@@ -950,7 +953,7 @@ a{color:inherit;text-decoration:none;}
 }
 
 /* Hooked over the folder's top edge and lying flat down onto the paper, 31.8 in
-   from its right edge as in the frame. ui/clip.png is one wire: the hook's apex
+   from its right edge as in the frame. ui/clip.webp is one wire: the hook's apex
    is at 9.6% of its height, so the folder edge lines up with 10.6% and about
    1.5px of wire shows above it. The hook's tip, left of the apex and below the
    edge, curls behind the folder, so it's cut away. */
@@ -1309,7 +1312,7 @@ a{color:inherit;text-decoration:none;}
    glass falling off. Together they put the picture on an old set's tube. */
 .tvplayer__tube{
   position:absolute;inset:-50%;z-index:1;pointer-events:none;
-  background:url(/assets/ui/tv-grain.png) 0 0/calc(128px * var(--s)) auto repeat;
+  background:url(/assets/ui/tv-grain.webp) 0 0/calc(128px * var(--s)) auto repeat;
   mix-blend-mode:overlay;opacity:.32;
   animation:tv-grain .5s steps(6) infinite;
 }

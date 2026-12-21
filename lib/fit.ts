@@ -24,7 +24,15 @@
 export function fitPage(folders: number) {
   var root = document.documentElement;
   var s = root.clientWidth / 1512;
-  var h = Math.max(window.innerHeight, 620); // .view--home has min-height 620
+  /* the root's clientHeight, not innerHeight: on phones innerHeight changes as
+     the address bar slides away mid-scroll, and every change here restyles the
+     whole page. clientHeight is the small viewport, the 100svh home uses. */
+  var h = Math.max(root.clientHeight || window.innerHeight, 620); // .view--home has min-height 620
+  /* a write to :root restyles everything under it, so only write real changes */
+  function put(name: string, value: number) {
+    var v = String(value);
+    if (root.style.getPropertyValue(name) !== v) root.style.setProperty(name, v);
+  }
   var MASTHEAD = 497.38; // Figma masthead height
   var TRIMMABLE = 70; // empty band above the logo we can give up
   var INK_BOTTOM = 418.06; // bottom of the "Archive" line box in the masthead
@@ -91,16 +99,16 @@ export function fitPage(folders: number) {
   var frontLift = Math.max(LIFT, frontRest - frontTop);
   frontTop = frontRest - frontLift;
 
-  root.style.setProperty('--s', String(s));
-  root.style.setProperty('--mshift', String(shift));
-  root.style.setProperty('--mk', String(k));
-  root.style.setProperty('--mh', String(mh));
-  root.style.setProperty('--front-lift', String(frontLift));
+  put('--s', s);
+  put('--mshift', shift);
+  put('--mk', k);
+  put('--mh', mh);
+  put('--front-lift', frontLift);
   // folder d places behind the front (d = 1 … folders-1): how far it rises
   for (var d = 1; d < folders; d++) {
     var rest = frontRest - d * GAP;
     var want = frontTop - d * strip;
-    root.style.setProperty('--behind-lift-' + d, String(Math.max(0, rest - want)));
+    put('--behind-lift-' + d, Math.max(0, rest - want));
   }
 }
 

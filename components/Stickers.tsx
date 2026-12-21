@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import type { StickerSpot } from '@/lib/content';
+import { NarrowBlank } from './Card';
 
 /* When the stickers are pressed on, once the flap has landed (globals.css,
    "stick"). The order is shuffled on every visit and the gaps between them
@@ -87,22 +88,25 @@ function Sticker({
   }
 
   return (
-    <img
-      className={`sticker${held ? ' is-held' : ''}`}
-      src={spot.src}
-      alt=""
-      draggable={false}
-      style={{
-        left: pos ? `${pos.left}px` : `calc(${spot.x}px * var(--s))`,
-        top: pos ? `${pos.top}px` : `calc(${spot.y}px * var(--s))`,
-        width: `calc(${spot.w}px * var(--s))`,
-        ['--stick-delay' as string]: stick ? `${stick.at}ms` : undefined,
-        ['--stick-turn' as string]: stick ? `${stick.turn.toFixed(2)}deg` : undefined,
-      }}
-      onPointerDown={down}
-      onPointerMove={move}
-      onPointerUp={up}
-      onPointerCancel={up}
-    />
+    // hidden in the narrow layout, so not downloaded there
+    <NarrowBlank>
+      <img
+        className={`sticker${held ? ' is-held' : ''}`}
+        src={spot.src}
+        alt=""
+        draggable={false}
+        style={{
+          left: pos ? `${pos.left}px` : `calc(${spot.x}px * var(--s))`,
+          top: pos ? `${pos.top}px` : `calc(${spot.y}px * var(--s))`,
+          width: `calc(${spot.w}px * var(--s))`,
+          ['--stick-delay' as string]: stick ? `${stick.at}ms` : undefined,
+          ['--stick-turn' as string]: stick ? `${stick.turn.toFixed(2)}deg` : undefined,
+        }}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+      />
+    </NarrowBlank>
   );
 }
