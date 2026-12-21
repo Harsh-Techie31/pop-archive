@@ -17,14 +17,16 @@ export default function HomeView() {
   const ghostRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    BLOGS.forEach((b) => router.prefetch(`/${b.slug}`));
-
-    /* Warm the pixels as well as the routes. The reader's folder and its cover
+    /* Warm the pixels as well as the routes, once the home page itself has
+       loaded: started on mount, the three readers' data and art competed with
+       the home page's own images on a slow connection.
+       The reader's folder and its cover
        are the two heavy bitmaps in the turn, and decoding them on the click
        lands in the same frames as the route commit — which is most of why the
        turn used to play in one or two frames. Decoded here, at idle, the turn
        starts on art that is already in the raster cache. */
     const warm = () => {
+      BLOGS.forEach((b) => router.prefetch(`/${b.slug}`));
       // the narrow reader has no folder to turn, so there is nothing to warm
       if (window.matchMedia(NARROW).matches) return;
       for (const b of BLOGS) {
@@ -42,15 +44,21 @@ export default function HomeView() {
         }
       }
     };
-    const idle = window.requestIdleCallback
-      ? window.requestIdleCallback(warm, { timeout: 2000 })
-      : window.setTimeout(warm, 400);
+    let idle = 0;
+    const schedule = () => {
+      idle = window.requestIdleCallback
+        ? window.requestIdleCallback(warm, { timeout: 2000 })
+        : window.setTimeout(warm, 400);
+    };
+    if (document.readyState === 'complete') schedule();
+    else window.addEventListener('load', schedule, { once: true });
 
     // old links used #slug — send them to the real page
     const legacy = window.location.hash.slice(1);
     if (legacy && BLOGS.some((b) => b.slug === legacy)) router.replace(`/${legacy}`);
 
     return () => {
+      window.removeEventListener('load', schedule);
       if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
       else window.clearTimeout(idle);
       // a warm ghost nobody picked; one that is mid-exit removes itself
