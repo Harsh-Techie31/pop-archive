@@ -1382,6 +1382,77 @@ a{color:inherit;text-decoration:none;}
     transform 220ms cubic-bezier(.4,0,.2,1);
 }
 
+/* ── the picture out of the set (components/TvPlayer.tsx) ───────────
+   The screen itself is lifted (position: fixed, set inline) and grown to
+   nearly the whole window; the set keeps a stand-in showing the cover. */
+
+/* in the set, under the screen: only seen while the picture is out */
+.tvplayer__slot{visibility:hidden;}
+.tvplayer.is-zoomed .tvplayer__slot{visibility:visible;}
+.paper__body .tvplayer .tvplayer__slot-cover{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:.5;
+}
+/* the set's glass, laid over the screen in the screen's own box (the glare
+   art spans the whole set, x 121 → 817, y 5 → 593; the screen is
+   x 148.623 → 791.157, y 33.910 → 519.141), shown while it is out */
+.paper__body .tvplayer .tvplayer__glare-out{
+  position:absolute;z-index:3;pointer-events:none;
+  left:-4.2991%;top:-5.9580%;width:108.3208%;height:121.1797%;
+  opacity:0;transition:opacity 300ms var(--fade-ease);
+}
+.tvplayer.is-zoom-in:not(.is-clean) .tvplayer__glare-out{opacity:1;}
+
+/* everything on the page sits under it: the paper is lifted over the
+   stickers (7) and the clip (4) it normally lies under */
+.paper:has(.tvplayer.is-zoomed){z-index:20;}
+
+.tvplayer__backdrop{
+  position:fixed;inset:0;z-index:1000;
+  background:rgba(0,0,0,.8);
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity 450ms var(--fade-ease),visibility 0s 450ms;
+}
+.tvplayer.is-zoom-in .tvplayer__backdrop{
+  opacity:1;visibility:visible;pointer-events:auto;cursor:zoom-out;
+  transition:opacity 600ms var(--fade-ease),visibility 0s;
+}
+
+/* over the grown picture, not inside it (the picture is masked) */
+.tvplayer__controls{position:fixed;z-index:1002;opacity:0;transition:opacity 200ms var(--fade-ease);}
+.tvplayer__controls.is-ready{opacity:1;}
+.paper__body .tvplayer .tvplayer__toggle{
+  position:absolute;inset:0;width:100%;height:100%;
+  display:flex;align-items:center;justify-content:center;
+  padding:0;border:0;background:none;cursor:pointer;
+}
+.paper__body .tvplayer .tvplayer__toggle:focus-visible{outline:2px solid #fff;outline-offset:-6px;}
+.paper__body .tvplayer .tvplayer__mark{
+  width:min(16%,140px);height:auto;display:block;
+  opacity:0;transform:scale(1.12);
+  transition:opacity 200ms var(--fade-ease),transform 240ms var(--fade-ease);
+}
+.tvplayer:is(.is-paused,.is-cover) .tvplayer__mark{opacity:1;transform:scale(1);}
+.paper__body .tvplayer .tvplayer__btn{
+  position:absolute;width:40px;height:40px;
+  display:flex;align-items:center;justify-content:center;
+  padding:0;border:0;border-radius:50%;cursor:pointer;
+  background:rgba(23,23,23,.72);color:#fff;
+  transition:background-color 150ms var(--ease-soft);
+}
+.paper__body .tvplayer .tvplayer__btn:hover{background:rgba(23,23,23,.92);}
+.paper__body .tvplayer .tvplayer__btn:focus-visible{outline:2px solid #fff;outline-offset:2px;}
+.tvplayer__btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+.tvplayer__btn--close{top:14px;right:14px;}
+.tvplayer__btn--sound{bottom:14px;right:14px;}
+
+/* the clean look (ZOOM_LOOK = 'clean'): the tube fades off as it grows and
+   back on as it shrinks, and the glass shape gives way to plain corners */
+.tvplayer.is-clean .tvplayer__screen--live .tvplayer__tube{transition:opacity 450ms var(--fade-ease);}
+.tvplayer.is-clean .tvplayer__screen--live::after{transition:opacity 450ms var(--fade-ease);}
+.tvplayer.is-clean.is-zoom-in .tvplayer__screen--live :is(.tvplayer__tube){opacity:0;transition-duration:600ms;}
+.tvplayer.is-clean.is-zoom-in .tvplayer__screen--live::after{opacity:0;transition-duration:600ms;}
+.tvplayer.is-clean.is-zoomed .tvplayer__screen--live{-webkit-mask:none;mask:none;border-radius:12px;}
+
 /* the TV (components/Tv.tsx) */
 .paper__body .tv{display:block;width:100%;max-width:calc(620px * var(--s));height:auto;margin:0 auto;overflow:visible;box-shadow:none;}
 

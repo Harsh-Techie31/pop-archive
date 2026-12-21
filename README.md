@@ -65,9 +65,22 @@ from the static version still work: the home page redirects them to `/slug`.
 | Bento grid | `{ type: 'bento', label, clips }` — five looping clips, laid out from Figma 2535:6053 |
 | Reference diagram | `{ type: 'refDiagram', label }` — the animated "from a reference video" diagram |
 | Result | `{ type: 'resultPhone', label }` — integration diagram plus the phone mockup playing a clip |
-| TV video | `{ type: 'tvVideo', src, poster?, label }` — the retro TV that plays a clip, with its own play button |
+| TV video | `{ type: 'tvVideo', src, poster?, label }` — the retro TV whose picture lifts out and plays nearly full screen (see below) |
 | Video | `{ type: 'video', src, poster, caption, autoplay: true, loop: true }` |
 | TV | `{ type: 'tv', caption? }` — the retro TV illustration (`components/Tv.tsx`) |
+
+**The TV's zoom** (`components/TvPlayer.tsx`). Every time a downward scroll has the whole TV
+on screen (never scrolling up to it, never on arrival), its picture lifts out of the set and
+grows to nearly the whole window (600ms), with a speaker button — muted, unless the reader has
+turned the sound on. Once it has zoomed it won't again until the TV has been off screen. It is part of the scroll: the
+page stops at the TV and the rest of that scroll's momentum is swallowed (wheel events closer
+than 160ms are one gesture). Clicking the TV does the same with sound and resumes where it
+paused. The reader's next scroll gesture (a fresh wheel gesture, a new touch, a scroll key),
+✕, Esc or the dark backdrop pauses it and shrinks it back into the set (450ms) while the page
+scrolls on; so does the video ending, which returns the TV to its cover. Clicking the big picture pauses or resumes it in place.
+With "reduce motion" on it fades instead of zooming. `ZOOM_LOOK` at the top of the file picks
+the look while it is out: `'tv'` (glass shape, grain, scanlines, glare) or `'clean'` (a plain
+rounded picture).
 
 Drop images and video into **`public/assets/media/`** and reference them from the site root
 (`/assets/media/…`). `autoplay: true` plays muted with no controls.
