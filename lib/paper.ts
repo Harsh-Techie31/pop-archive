@@ -1,3 +1,5 @@
+import { READER_WIDEN } from './reader';
+
 /* The article paper, off "Aritcle page.svg" (paper-local design px, 843.045
    wide, the folder's own scale).
 
@@ -12,7 +14,8 @@
 
    The margin rule: 3-long dashes every 6.016 on x 70.358, from 4.8 to 3.9 off
    the bottom, #9E9E9E at 30% with a 1px shadow to its left. */
-export const PAPER_W = 843.045;
+// the frame's 843.045, widened with the reader (lib/reader.ts)
+export const PAPER_W = 843.045 + READER_WIDEN;
 export const TOOTH = { pitch: 5.9675, depth: 4.105, phase: 5.05 };
 export const HOLE_X = 36.01;
 export const HOLE_Y0 = 66.43;

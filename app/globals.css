@@ -637,9 +637,11 @@ a{color:inherit;text-decoration:none;}
    old 1397.396-wide folder needed. Nothing is re-rastered on the way round. */
 .sheet__stage{
   position:relative;
-  margin-left:calc(472.43px * var(--s));
+  /* --widen further left and --widen wider: the spine moves left, the right
+     edge (and the tab on it) stays where the frame has it (lib/reader.ts) */
+  margin-left:calc((472.43 - var(--widen, 0)) * 1px * var(--s));
   margin-top:calc(29.535px * var(--s));
-  width:calc(961.78px * var(--s));
+  width:calc((961.78 + var(--widen, 0)) * 1px * var(--s));
   padding-top:calc(23.6px * var(--s));
   padding-bottom:calc(82.6px * var(--s));
 }
@@ -647,8 +649,10 @@ a{color:inherit;text-decoration:none;}
    1443.43 × 961.78 panel rotated, at 1:1 — 961.78 wide, 1443.43 tall, which is
    what the frame has. Forcing it any other shape warps it, and the paper too. */
 .folder-open{
+  /* the card's art stretched to the wide body (lib/reader.ts, FOLD_STRETCH);
+     the flip squeezes it back to the card's own shape at its first frame */
   position:absolute;left:0;top:0;
-  width:calc(961.78px * var(--s));
+  width:calc((961.78 + var(--widen, 0)) * 1px * var(--s));
   height:calc(1443.43px * var(--s));
 }
 /* the illustration is landscape, the open folder portrait: lay the art out in a
@@ -658,7 +662,7 @@ a{color:inherit;text-decoration:none;}
 .folder-open__flat{
   position:absolute;left:0;top:0;
   width:calc(1443.43px * var(--s));     /* the target height */
-  height:calc(961.78px * var(--s));     /* the target width  */
+  height:calc((961.78 + var(--widen, 0)) * 1px * var(--s));     /* the target width  */
   transform-origin:0 0;
   transform:rotate(90deg) translate(0,-100%);
 }
@@ -694,8 +698,9 @@ a{color:inherit;text-decoration:none;}
   position:absolute;z-index:6;
   left:0;
   top:0;
-  width:calc(880.32px * var(--s));
+  width:calc((880.32 + var(--widen, 0)) * 1px * var(--s));   /* --widen wider, like the body */
   height:calc(1443.43px * var(--s));   /* the body's own length: the fold is one edge */
+  transform-origin:0 50%;   /* the flip's squeeze on it (ReaderShell) pivots on the fold */
   /* The eye sits 3600 back rather than the 2000 a depth cue alone would want.
      The cover hinges on its left edge and its free edge swings a full 880
      toward the viewer, so at 2000 the near edge is magnified 1.77× halfway
@@ -731,7 +736,7 @@ a{color:inherit;text-decoration:none;}
 .folder-cover__back{
   position:absolute;top:0;
   left:calc(-1px * var(--s));
-  width:calc(883.22px * var(--s));
+  width:calc((883.22 + var(--widen, 0)) * 1px * var(--s));
   height:calc(1443.43px * var(--s));
   overflow:hidden;
   transform:rotateY(180deg);
@@ -739,7 +744,7 @@ a{color:inherit;text-decoration:none;}
 }
 .folder-cover__back-sheet{
   position:absolute;left:0;top:0;
-  width:calc(1844px * var(--s));
+  width:calc((1844 + 2 * var(--widen, 0)) * 1px * var(--s));
   height:calc(1443.43px * var(--s));
 }
 /* The cover's drop shadow, from filter4_d in "<Colour> folder transition in 2nd
@@ -778,9 +783,10 @@ a{color:inherit;text-decoration:none;}
    show, and it is what makes the corners meet. */
 .folder-cover__art{
   position:absolute;
-  left:calc(-1.0711px * var(--s));
+  /* x stretched with the cover (lib/reader.ts, COVER_STRETCH) */
+  left:calc(-1.0711px * var(--cover-stretch, 1) * var(--s));
   top:calc(-12.6476px * var(--s));
-  width:calc(888.5860px * var(--s));
+  width:calc(888.5860px * var(--cover-stretch, 1) * var(--s));
   height:calc(1456.3285px * var(--s));
   display:block;max-width:none;
 }
@@ -897,18 +903,20 @@ a{color:inherit;text-decoration:none;}
    the sheet whole from the first frame. */
 .folder-sheet{
   position:absolute;top:0;
-  left:calc(-882.22px * var(--s));
-  width:calc(1844px * var(--s));
+  left:calc(-1 * (882.22 + var(--widen, 0)) * 1px * var(--s));
+  width:calc((1844 + 2 * var(--widen, 0)) * 1px * var(--s));
   height:calc(1443.43px * var(--s));
   pointer-events:none;
 }
 .folder-sheet__art{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible;}
 /* while it turns, only the body's half (stage x ≥ 0): the left half is the
    flap's inside until it lands */
-.view--reader.is-turning .folder-sheet{clip-path:inset(-200px -200px -200px calc(882.22px * var(--s)));}
+.view--reader.is-turning .folder-sheet{clip-path:inset(-200px -200px -200px calc((882.22 + var(--widen, 0)) * 1px * var(--s)));}
 /* the swap under the cover: starts with the turn, done well before it ends */
 .view--reader.is-spinning .folder-sheet{animation:sheet-under var(--sheet-under-ms,420ms) cubic-bezier(.4,0,.6,1) both;}
 @keyframes sheet-under{from{opacity:0;}to{opacity:1;}}
+
+
 /* the flap, once landed: gone on the frame it lands, over the same pixels */
 .view--reader:not(.is-turning) .folder-cover{visibility:hidden;}
 
@@ -942,7 +950,7 @@ a{color:inherit;text-decoration:none;}
    stays the size it was on the card the whole way round. */
 .sheet__tab{
   position:absolute;margin:0;
-  left:calc(932.226px * var(--s));
+  left:calc((932.226 + var(--widen, 0)) * 1px * var(--s));
   top:calc(126.433px * var(--s));
   transform:rotate(90deg);
   transform-origin:0 0;
@@ -962,7 +970,7 @@ a{color:inherit;text-decoration:none;}
    edge, curls behind the folder, so it's cut away. */
 .paper__clip{
   position:absolute;z-index:4;
-  left:calc(739.825px * var(--s));        /* paper left + width − 31.8 − 85 */
+  left:calc((739.825 + var(--widen, 0)) * 1px * var(--s));   /* paper left + width − 31.8 − 85 */
   top:calc(-16.16px * var(--s));
   width:calc(85px * var(--s));
   clip-path:polygon(evenodd,
@@ -985,7 +993,10 @@ a{color:inherit;text-decoration:none;}
 .stickers{
   position:absolute;z-index:7;pointer-events:none;   /* over the cover they lie on */
   top:0;right:0;bottom:0;
-  left:calc(-880.32px * var(--s));
+  /* Moved over so the stickers stay centred in the strip of cover that shows
+     (472.43 − --widen wide): their common centre is 597.5 into the layer, and
+     the strip's middle is (472.43 − --widen) / 2 left of the spine. */
+  left:calc((-880.32 + 46.6 + var(--widen, 0) / 2) * 1px * var(--s));
 }
 .sticker{
   position:absolute;display:block;pointer-events:auto;
@@ -1056,7 +1067,7 @@ a{color:inherit;text-decoration:none;}
 .paper{
   position:relative;z-index:3;
   margin:0 0 0 calc(13.58px * var(--s));
-  width:calc(843.045px * var(--s));
+  width:calc((843.045 + var(--widen, 0)) * 1px * var(--s));
   min-height:calc(1405px * var(--s));      /* the design's page; longer articles grow it */
   padding-bottom:calc(123px * var(--s));
   color:var(--paper-ink);
@@ -1080,7 +1091,7 @@ a{color:inherit;text-decoration:none;}
    at 60%. */
 .paper__stamp{
   position:absolute;margin:0;
-  left:calc(718.84px * var(--s));
+  left:calc((718.84 + var(--widen, 0)) * 1px * var(--s));   /* stays by the paper's right edge */
   top:calc(84.79px * var(--s));
   width:calc(166.8px * var(--s));
   height:calc(40.8px * var(--s));
@@ -1140,7 +1151,7 @@ a{color:inherit;text-decoration:none;}
   position:relative;
   margin-left:calc(116.877px * var(--s));
   padding-top:calc(145.314px * var(--s));
-  width:calc(679.102px * var(--s));       /* the frame's own measure */
+  width:calc((679.102 + var(--widen, 0)) * 1px * var(--s));   /* the frame's measure, widened */
 }
 .paper__head{                                   /* Article heading 44/52 bold −2% */
   margin:0;font-weight:700;
@@ -1174,7 +1185,7 @@ a{color:inherit;text-decoration:none;}
 .share svg{width:calc(16px * var(--s));height:calc(16px * var(--s));display:block;margin-left:calc(-1.3px * var(--s));}
 .paper__hr{                                     /* 116.877 → 794.646, 0.5 black */
   display:block;margin-top:calc(5px * var(--s));
-  width:calc(677.77px * var(--s));height:.5px;
+  width:calc((677.77 + var(--widen, 0)) * 1px * var(--s));height:.5px;
   background:#000;
 }
 
@@ -1563,7 +1574,10 @@ html[data-turning],html[data-turning] body{overflow:hidden;}
 .next__rule{display:block;width:100%;height:1px;margin:96px 0 0;border-top:1px solid rgba(255,255,255,.18);}
 .next__inner{
   display:flex;align-items:flex-start;justify-content:space-between;gap:40px;
-  padding:98px clamp(24px,4.6vw,70px) 0 clamp(24px,4.9vw,74px);
+  /* the card's right edge lines up under the open folder's: the body's edge
+     below the tab, 1355.19 of the 1512 frame (it stays put however wide the
+     reader is drawn, lib/reader.ts) */
+  padding:98px calc(156.81px * var(--s)) 0 clamp(24px,4.9vw,74px);
 }
 .next__link{display:flex;align-items:flex-start;gap:19px;text-align:left;max-width:420px;}
 .next__arrow{width:44px;height:44px;display:block;transition:transform .35s var(--ease);}

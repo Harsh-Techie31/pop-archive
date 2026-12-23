@@ -74,10 +74,11 @@ on screen (never scrolling up to it, never on arrival), its picture lifts out of
 grows to nearly the whole window (600ms), with a speaker button — muted, unless the reader has
 turned the sound on. Once it has zoomed it won't again until the TV has been off screen. It is part of the scroll: the
 page stops at the TV and the rest of that scroll's momentum is swallowed (wheel events closer
-than 160ms are one gesture). Clicking the TV does the same with sound and resumes where it
-paused. The reader's next scroll gesture (a fresh wheel gesture, a new touch, a scroll key),
-✕, Esc or the dark backdrop pauses it and shrinks it back into the set (450ms) while the page
-scrolls on; so does the video ending, which returns the TV to its cover. Clicking the big picture pauses or resumes it in place.
+than 160ms are one gesture). Clicking the TV does the same with sound. The reader's next
+scroll gesture (a fresh wheel gesture, a new touch, a scroll key), ✕, Esc or the dark
+backdrop stops it and shrinks it back into the set (450ms) while the page scrolls on; so does
+the video ending. Every close rewinds it to the start and the TV to its cover, so each open
+plays from the beginning. Clicking the big picture pauses or resumes it in place.
 With "reduce motion" on it fades instead of zooming. `ZOOM_LOOK` at the top of the file picks
 the look while it is out: `'tv'` (glass shape, grain, scanlines, glare) or `'clean'` (a plain
 rounded picture).
@@ -178,6 +179,16 @@ timings line into `TURN_DEFAULTS`.
 Everything is the Figma frame "Frame 2 → when user selects one folder to read" (2143:73443)
 and the article page (2186:83608), at 1512 × 951 — the numbers are in `app/globals.css`.
 
+- **Wider than the frame.** `READER_WIDEN` in `lib/reader.ts` (200 design px) widens the
+  folder body, the paper (843 → 1043) and its text column to the left: the spine moves left,
+  the tab, the paperclip, the stamp and the paper's right edge stay put, and the strip of
+  opened cover on the left gets thinner, with the stickers re-centred in it. The cover is the
+  same amount wider, and the open sheet gets twice it inserted at the spine (`lib/stitch.ts`,
+  `SPINE_X`), so the body half is still the export to the pixel. The folder is that wide for
+  the whole open: the card's art is stretched to it, and the flip starts squeezed back to the
+  home card's exact shape and eases out to full width as it turns (`spin()` in
+  `components/ReaderShell.tsx`), so the home page is untouched and nothing moves after it
+  lands. Set it to 0 to get the frame's original widths back.
 - **The black bar**: back link, serif title, summary, divider, read time at the frame's positions.
 - **The open folder** is the card's own illustration laid on its side, so its stitching is
   the cards' stitching. The art is 2097 long; a longer article gets more of the art itself

@@ -1,8 +1,10 @@
+import type { CSSProperties } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BLOGS, getBlog, nextBlog } from '@/lib/content';
 import { cardArt } from '@/lib/art';
+import { COVER_STRETCH, READER_WIDEN } from '@/lib/reader';
 import OpenFolderArt, { CoverBack } from '@/components/OpenFolderArt';
 import Article from '@/components/Article';
 import Stickers from '@/components/Stickers';
@@ -54,7 +56,8 @@ export default async function ReaderPage({ params }: Props) {
         <GlyphText className="reader__read" text={blog.readTime} />
       </header>
 
-      <div className="sheet" data-theme={blog.theme}>
+      {/* --widen: how much wider than the frame the folder is drawn (lib/reader.ts) */}
+      <div className="sheet" data-theme={blog.theme} style={{ '--widen': READER_WIDEN, '--cover-stretch': COVER_STRETCH } as CSSProperties}>
         {/* everything that turns: the folder, its stickers and the paper inside */}
         <div className="sheet__stage">
           {/* the same illustration the closed card uses, laid on its side: the

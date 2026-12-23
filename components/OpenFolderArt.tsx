@@ -3,7 +3,7 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { ArtImg } from './Card';
 import Stitch, { OpenStitch } from './Stitch';
-import { OPEN_BOX, OPEN_FILL, OPEN_FILL_AXIS, openOutline } from '@/lib/stitch';
+import { OPEN_BOX, OPEN_FILL, OPEN_FILL_AXIS, OPEN_W, SHEET_INSERT, openOutline } from '@/lib/stitch';
 import { NARROW } from '@/lib/art';
 
 /* The grain is an SVG <image>, which loads whether or not the sheet is shown,
@@ -128,7 +128,8 @@ function Flat({ src }: { src: string }) {
    the body's half; the rest is the same tile mirrored — across the fold and
    down the length — so the grain runs on with no seam at either join, and the
    body's half is the body's grain to the pixel (nothing changes at the swap). */
-const GRAIN = { x: 882.22 - 34.4707, y: -51.2258, w: 1030.71, h: 1545.88 };
+// moved over with the body when the sheet is drawn wider (lib/stitch, SPINE_X)
+const GRAIN = { x: 882.22 - 34.4707 + SHEET_INSERT, y: -51.2258, w: 1030.71, h: 1545.88 };
 function GrainDefs({ id }: { id: string }) {
   const wide = useWide();
   const { w, h } = GRAIN;
@@ -164,7 +165,7 @@ function Sheet({ src, extra }: { src: string; extra: number }) {
     <>
       <svg
         className="folder-sheet__art"
-        viewBox={`0 0 ${OPEN_BOX[0]} ${h}`}
+        viewBox={`0 0 ${OPEN_W} ${h}`}
         preserveAspectRatio="none"
         aria-hidden="true"
         focusable="false"
@@ -185,7 +186,7 @@ function Sheet({ src, extra }: { src: string; extra: number }) {
         <rect
           x={-882.22}
           y={-GRAIN.h}
-          width={OPEN_BOX[0] + 2 * 882.22}
+          width={OPEN_W + 2 * 882.22}
           height={h + 2 * GRAIN.h}
           fill={`url(#${id}-g)`}
           clipPath={`url(#${id}-c)`}

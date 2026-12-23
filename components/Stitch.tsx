@@ -21,12 +21,13 @@
    Figma's 28.96° miter angle is a miter limit of 1/sin(28.96°/2) = 3.98. */
 import { useId, useMemo, type CSSProperties } from 'react';
 import { artBoxStyle } from './Card';
-import { COVER_AXIS, COVER_BOX, coverStitchPath, OPEN_BOX, openStitch, STITCH_BOX, STITCH_PATH, STITCH_PATH_SQUARE, stitchColour } from '@/lib/stitch';
+import { COVER_AXIS, COVER_BOX, coverStitchPath, OPEN_BOX, OPEN_W, SHEET_INSERT, openStitch, STITCH_BOX, STITCH_PATH, STITCH_PATH_SQUARE, stitchColour } from '@/lib/stitch';
 
 /* the axis the shadow is evened out along: the fill's own gradient, light end first */
 type Axis = [number, number, number, number];
 const PANEL_AXIS: Axis = [364.511, 271.01, 1393.23, 951.01];
-const OPEN_AXIS: Axis = [1417.72, 364.51, 827.635, 1548.67];
+// the open sheet's, moved over with the body when the sheet is drawn wider (lib/stitch)
+const OPEN_AXIS: Axis = [1417.72 + SHEET_INSERT, 364.51, 827.635 + SHEET_INSERT, 1548.67];
 
 function Thread({
   shadow = false,
@@ -127,7 +128,7 @@ export default function Stitch({ src, square = false }: { src: string; square?: 
    the sheet is (lib/stitch: openStitch) */
 export function OpenStitch({ src, extra = 0 }: { src: string; extra?: number }) {
   const c = stitchColour(src);
-  const box: [number, number] = [OPEN_BOX[0], OPEN_BOX[1] + extra];
+  const box: [number, number] = [OPEN_W, OPEN_BOX[1] + extra];
   const d = useMemo(() => openStitch(extra), [extra]);
   const fill: CSSProperties = { left: 0, top: 0, width: '100%', height: '100%' };
   return (

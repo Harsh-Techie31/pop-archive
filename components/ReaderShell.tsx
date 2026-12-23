@@ -11,6 +11,7 @@ import {
   type Handover,
 } from '@/lib/transition';
 import { easeCss, readTurnVars, revealScale, type TurnVars } from '@/lib/turnVars';
+import { COVER_STRETCH, FOLD_STRETCH, READER_WIDEN, TAB_LABEL_X } from '@/lib/reader';
 
 /* true while the header text is arriving letter by letter (components/GlyphText.tsx) */
 const Revealing = createContext(false);
@@ -143,11 +144,13 @@ function spin(
   }
   const st = stage.getBoundingClientRect();
   const s = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--s')) || 1;
-  /* The card's box is the folder's turned, so one uniform scale lands it: both
-     ratios come out the same and averaging absorbs the sub-pixel difference.
-     The panel's own multipliers ride on top of each end. */
-  const fit = (from.height / f.width + from.width / f.height) / 2;
-  const scale = fit * turn.startScale;
+  /* The card keeps the frame's shape, but the folder is READER_WIDEN wider
+     across (lib/reader.ts), with the card's art stretched to fill it. So the
+     turn starts with a squeeze across that undoes the stretch — sx across the
+     folder, sy along it — which puts the folder on the card's box to the pixel,
+     and both ease to 1 as it turns. The panel's own multipliers ride on top. */
+  const sx = (from.height / f.width) * turn.startScale;
+  const sy = (from.width / f.height) * turn.startScale;
 
   // turn about the folder's middle, then carry that point onto the card's
   const ox = f.left - st.left + f.width / 2;
@@ -163,7 +166,7 @@ function spin(
   stage.style.transformOrigin = `${ox}px ${oy}px`;
   section.style.setProperty('--flap-open-ms', `${turn.openMs}ms`);
 
-  const start = `translate(${tx}px, ${ty}px) rotate(${-turn.rotateDeg}deg) scale(${scale})`;
+  const start = `translate(${tx}px, ${ty}px) rotate(${-turn.rotateDeg}deg) scale(${sx}, ${sy})`;
   /* Put the folder on the card's box in this same frame. The card it came from
      is hidden under the leaving copy, so what you see is this — and it can sit
      here for a frame or two without anything appearing to happen, which is what
@@ -177,6 +180,7 @@ function spin(
   let cancelled = false;
   let anim: Animation | null = null;
   let hold: Animation | null = null;
+  let squeeze: Animation | null = null;
   let t: ReturnType<typeof setTimeout> | null = null;
 
   const tidy = () => {
@@ -213,19 +217,33 @@ function spin(
     } as const;
     anim = stage.animate([{ transform: start }, { transform: rest }], timing);
 
-    /* The tab label is the card's title carried in. The stage grows from `scale`
-       to 1, so the label is scaled by the inverse on the same easing — its
-       keyframes sit in eased progress, where the stage's scale is linear — and
-       stays the size it was on the card the whole way round. At the frame's own
-       geometry `scale` is 0.989, so this is now a 1% correction rather than the
-       45% it was, but it still keeps the label from breathing. */
+    /* The cover is stretched less than the card art (it is 200 wider on 880,
+       not on 962), so on its own it starts a touch narrower, about its fold:
+       then at the first frame it is the card's cover exactly, too. */
+    const cover = section.querySelector<HTMLElement>('.folder-cover');
+    squeeze =
+      cover?.animate([{ scale: `${FOLD_STRETCH / COVER_STRETCH} 1` }, { scale: '1 1' }], timing) ?? null;
+
+    /* The tab label is the card's title carried in. The stage grows from
+       (sx, sy) to 1, so the label is scaled by the inverse on the same easing —
+       its keyframes sit in eased progress, where the stage's scale is linear —
+       and stays the size it was on the card the whole way round: its line runs
+       along the folder (sy), its glyphs' height across it (sx). It also starts
+       where the card's stretched art puts its title and moves the few px onto
+       the wide folder's tab. */
     const label = section.querySelector<HTMLElement>('.sheet__tab');
+    const dx = (TAB_LABEL_X * FOLD_STRETCH - (TAB_LABEL_X + READER_WIDEN)) * s;
     const steps = 16;
     hold =
       label?.animate(
         Array.from({ length: steps + 1 }, (_, i) => {
           const p = i / steps;
-          return { offset: p, transform: `rotate(90deg) scale(${1 / (scale + (1 - scale) * p)})` };
+          const ax = sx + (1 - sx) * p;
+          const ay = sy + (1 - sy) * p;
+          return {
+            offset: p,
+            transform: `translate(${dx * (1 - p)}px, 0) rotate(90deg) scale(${1 / ay}, ${1 / ax})`,
+          };
         }),
         timing,
       ) ?? null;
@@ -235,6 +253,7 @@ function spin(
       anim?.finish(); // lands on 'none' even if the page was throttled in the background
       anim?.cancel();
       hold?.cancel();
+      squeeze?.cancel();
       tidy();
       done();
     }, turn.rotateMs);
@@ -273,6 +292,7 @@ function spin(
     if (t) clearTimeout(t);
     anim?.cancel();
     hold?.cancel();
+    squeeze?.cancel();
     tidy();
   };
 }

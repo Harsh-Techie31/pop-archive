@@ -193,7 +193,14 @@ export default function TvPlayer({ src, poster, label }: { src: string; poster?:
     setZoom('out');
     setReady(false);
     const v = video.current;
-    if (v && !v.paused) v.pause();
+    /* closed is closed: back to the start and the cover, so whichever way it
+       opens next (a click, or the next scroll down onto it) it plays from the
+       beginning */
+    if (v) {
+      if (!v.paused) v.pause();
+      v.currentTime = 0;
+      setState('cover');
+    }
     const target = st.target;
     const done = () => {
       settle(s);
@@ -389,7 +396,8 @@ export default function TvPlayer({ src, poster, label }: { src: string; poster?:
           preload="metadata"
           playsInline
           onPlay={() => setState('playing')}
-          onPause={(e) => !e.currentTarget.ended && setState('paused')}
+          // a pause at the very start is the close rewinding it, so it shows the cover
+          onPause={(e) => !e.currentTarget.ended && setState(e.currentTarget.currentTime > 0 ? 'paused' : 'cover')}
           onEnded={(e) => {
             e.currentTarget.currentTime = 0;
             setState('cover');
