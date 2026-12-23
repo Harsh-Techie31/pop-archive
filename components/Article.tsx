@@ -6,6 +6,15 @@ import BentoGrid from './BentoGrid';
 import ReferenceDiagram from './ReferenceDiagram';
 import ResultPhone from './ResultPhone';
 
+/* **bold** and *italic*, the only inline marks an article uses */
+function rich(text: string) {
+  return text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g).map((part, i) => {
+    if (part.length > 4 && part.startsWith('**') && part.endsWith('**')) return <strong key={i}>{part.slice(2, -2)}</strong>;
+    if (part.length > 2 && part.startsWith('*') && part.endsWith('*')) return <em key={i}>{part.slice(1, -1)}</em>;
+    return part;
+  });
+}
+
 /* the blog itself — one element per content block */
 export default function Article({ blocks }: { blocks: Block[] }) {
   return (
@@ -17,14 +26,21 @@ export default function Article({ blocks }: { blocks: Block[] }) {
           case 'h3':
             return <h3 key={i}>{bl.text}</h3>;
           case 'quote':
-            return <blockquote key={i}>{bl.text}</blockquote>;
+            return <blockquote key={i}>{rich(bl.text)}</blockquote>;
+          case 'aside':
+            return (
+              <aside key={i} className="aside">
+                <p className="aside__title">{rich(bl.title)}</p>
+                <p>{rich(bl.text)}</p>
+              </aside>
+            );
           case 'ol':
           case 'ul': {
             const List = bl.type;
             return (
               <List key={i}>
                 {bl.items.map((it, j) => (
-                  <li key={j}>{it}</li>
+                  <li key={j}>{rich(it)}</li>
                 ))}
               </List>
             );
@@ -33,7 +49,7 @@ export default function Article({ blocks }: { blocks: Block[] }) {
             return (
               <figure
                 key={i}
-                className={[bl.onPaper && 'figure--on-paper', bl.tune && 'figure--tuned'].filter(Boolean).join(' ') || undefined}
+                className={[bl.onPaper && 'figure--on-paper', bl.flat && 'figure--flat', bl.tune && 'figure--tuned'].filter(Boolean).join(' ') || undefined}
                 style={bl.tune ? ({ '--tune': `var(--size-${bl.tune}, 1)` } as CSSProperties) : undefined}
               >
                 {/* width/height reserve its space before it arrives, so the page
@@ -89,7 +105,7 @@ export default function Article({ blocks }: { blocks: Block[] }) {
               </figure>
             );
           default:
-            return <p key={i}>{bl.text}</p>;
+            return <p key={i}>{rich(bl.text)}</p>;
         }
       })}
     </>

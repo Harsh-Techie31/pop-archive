@@ -25,7 +25,10 @@
      { type: 'video', src, poster, caption,
                       autoplay: true, loop: true } .mp4 / .webm
      { type: 'quote', text }                     pulled-out line
+     { type: 'aside', title, text }              a boxed side note
      { type: 'tv', caption }                     the retro TV illustration
+
+   In p, list items, quotes and asides, **bold** and *italic* work.
      { type: 'tvVideo', src, poster, label }    a video on the retro TV set
      { type: 'slot', media, label }              space kept for an image or video
                                                  still to come — swap it for an
@@ -42,11 +45,14 @@ export type BentoClip = {
 export type Block =
   | { type: 'h2' | 'h3' | 'p' | 'quote'; text: string }
   | { type: 'ol' | 'ul'; items: string[] }
+  | { type: 'aside'; title: string; text: string }
   /* onPaper: a diagram on a flat light background, drawn as if on the page
      itself: no shadow, and its background melts into the paper.
+     flat: no shadow, for art that has its own rounded edge (a square shadow
+     would show behind its transparent corners).
      tune: names a size, --size-<tune> on :root (0.3 – 1 of the column), with
      a dev slider in components/SizeTuner.tsx */
-  | { type: 'image'; src: string; alt?: string; caption?: string; onPaper?: boolean; tune?: string; width?: number; height?: number }
+  | { type: 'image'; src: string; alt?: string; caption?: string; onPaper?: boolean; flat?: boolean; tune?: string; width?: number; height?: number }
   | { type: 'tv'; caption?: string }
   /* a video played on the retro TV set (components/TvPlayer.tsx) */
   | { type: 'tvVideo'; src: string; poster?: string; label: string }
@@ -88,67 +94,366 @@ export type Blog = {
   blocks: Block[];
 };
 
-const PLACEHOLDER_INTRO: Block[] = [
-  { type: 'h2', text: 'The 800 decisions' },
+/* ── Figma UI to Code — from the Notion write-up "Figma UI to Code (medium
+      article)". Images in public/assets/media/figma-ui/ */
+const F = '/assets/media/figma-ui/';
+const FIGMA_UI: Block[] = [
   {
     type: 'p',
-    text: 'Designers make about 800 decisions while building a user journey. I’m not counting the big journey calls here, like using a bottom sheet or taking someone into an immersive flow to upload a profile photo. Those are judgement calls shaped by the designer’s thesis and by heuristics. The 800 are the micro decisions: auto-layout, spacing, padding, sizing, and showing every edge case with as much fidelity as we can. This has always been part of a designer’s day.',
+    text: 'The designer says: “It’s all in Figma.” The developer says: “Cool! But what’s the loading state? What happens on a 320px screen?”',
   },
-  { type: 'p', text: 'Then the handoff happens, and a frontend engineer is expected to:' },
+  {
+    type: 'p',
+    text: 'Somewhere between those two sentences, deadlines slip, pixels drift, and both sides go home a little more frustrated than they should. Not because anyone did a bad job, but because the gap between a great design and a production build has always been a process problem, and the industry has quietly accepted it as the cost of shipping.',
+  },
+  { type: 'p', text: 'We didn’t do that.' },
+  {
+    type: 'p',
+    text: 'We built a UI-to-Code platform that connects our POP design system directly to our production codebase, so the gap between what a designer hands off and what a developer ships gets smaller, every single time.',
+  },
+
+  { type: 'h2', text: 'Every great design comes with a tax' },
+  {
+    type: 'p',
+    text: 'Every pixel in a design carries intent. A shadow isn’t just for decoration – it’s elevation. A spacing value isn’t random – it’s emphasis. A toggle that switches from alphabets to numbers when a user types a phone number isn’t a nice-to-have, it’s the product understanding its user.',
+  },
+  { type: 'p', text: 'And then it ships.' },
+  {
+    type: 'p',
+    text: 'Somewhere in production, a card component has the wrong padding. The top bar doesn’t align with the page margins. That toggle doesn’t switch. Small things. Nuanced things. Things that were designed with intention, reviewed with care, and then lost somewhere between the handoff and the final build.',
+  },
+  {
+    type: 'p',
+    text: 'Then comes another cycle of QA, another round of bug bashes, another delay on a timeline that was already tight, while existing UI issues stack up as design debt.',
+  },
+
+  { type: 'h2', text: 'The gap between design and development' },
+  {
+    type: 'p',
+    text: 'As designers, we make hundreds of decisions per screen. Spacing, hierarchy, type scale, colors, gradients, motion, density. We apply heuristics and UI principles informed by weeks of UX research. We run usability tests, watch where users hesitate, iterate, and then iterate again. By the time a screen leaves design, it has survived product reviews, rounds of feedback, and sometimes full rethinks before being declared production-ready.',
+  },
+  {
+    type: 'p',
+    text: 'On the other side of the table, a developer picks up that design file. The deadline is real. The sprint is already running. They build what they see. And what they see is rarely the whole picture.',
+  },
+  { type: 'p', text: 'Two teams working hard, both under pressure, both making their best decisions with the information they have.' },
+  { type: 'p', text: 'The gap between them isn’t a people problem. It’s a process problem.' },
+  {
+    type: 'image',
+    src: `${F}design-vs-build.webp`,
+    width: 2000,
+    height: 1953,
+    onPaper: true,
+    alt: 'A “Link your bank account” screen as designed in Figma next to the same screen as developed, with a list of issues observed: the title bar is missing its padding, the bank icon is missing on the bottom end, the avatar variant is the profile one, an “s” is in lowercase, and the banner image on the top bar is missing.',
+    caption: 'The same screen in Figma and as built, and what got lost on the way.',
+  },
+  {
+    type: 'p',
+    text: 'The rise of AI has only increased that pressure. What once took days can now be generated in hours. What once required a team can now be prototyped by a single person. Expectations around delivery speed have fundamentally changed.',
+  },
+  {
+    type: 'p',
+    text: 'Developers are expected to move faster. Designers are expected to ship more. Yet the handoff between them still relies on screenshots, annotations, and unwritten knowledge. As delivery cycles shrink, the cost of missing context grows.',
+  },
+  { type: 'quote', text: 'Speed without intention is just noise.' },
+  {
+    type: 'p',
+    text: 'What separates the products users return to, the ones they prefer, are the details. The delight 🤌. The thoughtful flow that understands its users so well it feels like it was built just for them. These aren’t decorative choices. They’re what drives retention, preference, and ultimately, business.',
+  },
+
+  { type: 'h2', text: 'The north star' },
+  { type: 'p', text: 'We wanted to introduce a layer of validation, review and testing directly within the design phase.' },
+  {
+    type: 'p',
+    text: 'The goal: reduce the gap between Figma and production by preserving design decisions accurately from the very start. Not as a documentation exercise. As a system.',
+  },
+
+  { type: 'h2', text: 'How we approached the problem' },
+  { type: 'p', text: 'A UI-to-Code platform that connects our POP design system directly to our production codebase.' },
+  {
+    type: 'image',
+    src: `${F}figma-to-android.webp`,
+    width: 2000,
+    height: 960,
+    flat: true,
+    alt: 'The Figma logo and the Android Studio logo on a purple stage, joined by arrows running both ways.',
+    caption: 'Our Figma design system on one side, our Android codebase on the other.',
+  },
+  { type: 'p', text: 'The premise was straightforward. We already had two things in our hands:' },
   {
     type: 'ol',
     items: [
-      'Understand all 800 decisions.',
-      'Implement all 800 decisions.',
-      'Do that while building the flow itself and the platform work around it, which is the part they joined engineering for in the first place.',
-      'In effect, redo in a code editor the decisions the designer already made in Figma.',
+      'A design system library with every component we had ever built, refined, and approved.',
+      'A codebase with the coded equivalent of those same components, structured the way our team builds and thinks.',
     ],
   },
   {
     type: 'p',
-    text: 'Given that, anyone would lean towards the work they enjoy (3) and away from (1) and (2). This isn’t an attack on engineers. It’s a defence of them. If I were a frontend engineer in the age of AI abundance, I’d want to spend my time on what I find important and hand the rest to people who find it interesting.',
-  },
-  {
-    type: 'p',
-    text: 'That’s the idea behind our UI-to-Code approach. UX designers own the 800 decisions, which is the visual hygiene. Earlier, getting that hygiene took a lot of pushing. Now the system gives it to us by default. Designers like crafting experiences, and they’re making those 800 decisions anyway.',
+    text: 'The problem was never that these things didn’t exist. The problem was that nothing connected them. So we set out to build that connection.',
   },
 
-  // ── Drop a video in here. Uncomment once the file is in public/assets/media/
-  // { type: 'video', src: '/assets/media/slide-to-pay.mp4', caption: 'Slide to pay', autoplay: true, loop: true },
+  { type: 'h2', text: 'Our first attempt didn’t survive contact with reality' },
+  { type: 'p', text: 'Our first iteration explored a multi-agent architecture using the Claude API directly:' },
+  {
+    type: 'image',
+    src: `${F}first-attempt.webp`,
+    width: 2000,
+    height: 1302,
+    flat: true,
+    alt: 'A flow from Figma URL input through a component and token fetcher agent (with Figma MCP), a mapping agent (with the POP component library MCP: components, icons, tokens), an output formatter and code generation to a preview, marked “Didn’t work out”.',
+    caption: 'The first attempt: a chain of agents, from Figma URL to preview. It didn’t work out.',
+  },
+  {
+    type: 'ul',
+    items: [
+      '**Agent 1:** Fetches and extracts components from the Figma screen',
+      '**Agent 2:** Processes and analyses the extracted data for frontend code generation',
+      '**Agent 3:** Handles backend logic generation',
+      '**Agent 4:** Coordinates between agents and resolves errors in the pipeline',
+    ],
+  },
+  { type: 'p', text: 'Theoretically sound. In practice, it ran into three walls fast.' },
+  {
+    type: 'p',
+    text: 'Managing multiple agent calls through the Claude API became complex and unreliable. The frontend was built on Next.js, but our codebase at POP uses Kotlin, so the generated code was targeting the wrong language entirely. And there was no way to view or verify the output, meaning the system was generating into a void with no feedback loop.',
+  },
+  {
+    type: 'p',
+    text: 'We abandoned the approach. Not because multi-agent architectures are wrong, but because we were building complexity before we had established correctness.',
+  },
+  { type: 'p', text: 'So we simplified.' },
 
-  { type: 'h2', text: 'But, we wanted more' },
+  { type: 'h2', text: 'The solution: Claude desktop app + context files' },
+  {
+    type: 'image',
+    src: `${F}component-mapping.webp`,
+    width: 2000,
+    height: 1292,
+    onPaper: true,
+    alt: 'An orange button rendered in a preview next to ButtonSpecs.kt, the Kotlin file holding its exact heights and paddings taken from Figma’s spacing tokens.',
+    caption: 'A design system component next to the code that defines it.',
+  },
+  { type: 'p', text: 'The new approach works in three movements:' },
   {
     type: 'p',
-    text: 'Once we started shipping UI code, our wants outran what we had again. Most of the app started to feel static. Our visual language at POP is Future-Retro Noir, and it’s distinctive enough that it practically asks to move. So the conversation became: could we ship motion design code too?',
+    text: '**Component-to-code mapping.** Every design system component is explicitly linked to its coded counterpart, like states, behaviours, properties, all of it. No interpretation required.',
   },
   {
     type: 'p',
-    text: 'In a conventional bootstrapped organisation, even basic motion takes at least 2 Design Engineers (DEs) and an in-house Motion Designer (MD). For us it was 2 MDs and 2 DEs. The workload wasn’t a steady stream, so the DEs kept getting pulled onto other work, and getting their time back was a hassle. We decided to lock in, and that’s how Motion-to-Code started.',
+    text: '**Screens to code.** When a designed screen comes in, the platform assembles it using those mapped components. The same way a developer would. Just without the guesswork.',
   },
-];
+  {
+    type: 'p',
+    text: '**New components to code.** When something new appears that isn’t in the design system yet, the platform doesn’t break. It has learned how components are built at our scale and replicates the patterns, the conventions, and the architecture.',
+  },
+  {
+    type: 'p',
+    text: 'For **V1**, we kept it focused. Of the three movements, we built two: the Markdown documentation that maps components to code, and the screen-to-code setup. The third one, generating code for new components, gets easier once these two are in place. So we started there.',
+  },
+  { type: 'p', text: 'The approach was straightforward:' },
+  {
+    type: 'image',
+    src: `${F}the-approach.webp`,
+    width: 2000,
+    height: 1174,
+    flat: true,
+    alt: 'A flow from Figma URL input (with Figma annotations) into the Claude desktop app (with context files: the Bridge file, the component library and the codebase tree), producing a screen preview and production-ready Kotlin code.',
+    caption: 'V1: the Claude desktop app with context files, from a Figma URL to production-ready Kotlin.',
+  },
+  {
+    type: 'ol',
+    items: [
+      'Prepare high-quality context files, a Bridge File that maps the design system and codebase together.',
+      'Load the Claude Desktop App with a system prompt and all context files attached.',
+      'Run Figma-to-code generation through Claude with the full POP codebase as context.',
+    ],
+  },
+  {
+    type: 'aside',
+    title: '🤔 Why not just generate fresh code with Cursor or Claude from scratch?',
+    text: 'Because that would create a parallel codebase that nobody trusts. Our developers already have a codebase they’ve built, reviewed, and own. The components in it are battle-tested. What we needed wasn’t new code – it was accurate translation of design decisions into the code that already exists. That way the generated output slots directly into the real project, developers can actually use it, and the boring part, replicating components from design, gets automated. What’s left for the developer is the logic: the part that actually requires human judgment.',
+  },
 
-const PLACEHOLDER_PROBLEM: Block[] = [
-  { type: 'h2', text: 'Problem: motion gets lost in handoff' },
-  { type: 'h3', text: 'What is motion design?' },
+  { type: 'h2', text: 'Building context files (aka agentic documentation)' },
+  { type: 'h3', text: 'What are context files and why are they needed?' },
   {
     type: 'p',
-    text: 'Is motion design just movement? No! Motion design is movement, timing and transitions used to show how an interface behaves. Take the slide-to-pay motion. The forward bounce and spring on the button nudges the user to drag the white handle the right way and complete the action.',
+    text: 'Normal design system documentation is written for humans. It explains why a component exists, when to use it, how it looks. It lives in Storybook, Notion, or a Figma page, and it assumes the reader can look at a picture and infer context.',
+  },
+  { type: 'p', text: 'AI agents can’t do that.' },
+  { type: 'p', text: 'When an agent reads your documentation, it needs:' },
+  {
+    type: 'ul',
+    items: [
+      'Exact import paths (the precise file location of each component in the codebase): not “import from the component library”',
+      'Exact prop names (the specific settings each component accepts, like size="large" or enabled=false): not “the button has a size option”',
+      'Explicit constraints: what is forbidden, not just what is preferred',
+      'Machine-parseable structure: consistent Markdown or JSON, not prose',
+      'Figma-to-code mappings: which Figma component ID links to which code import',
+    ],
+  },
+  {
+    type: 'p',
+    text: 'When documentation has these properties, we call it agentic documentation: structured, explicit, and designed to be consumed by an AI as input context.',
+  },
+  { type: 'p', text: 'We created five agentic documentation files that form the backbone of V1:' },
+  {
+    type: 'image',
+    src: `${F}context-files.webp`,
+    width: 2000,
+    height: 1231,
+    flat: true,
+    alt: 'A table of the five context files: POP design system documentation (Markdown, per component), the component library (Kotlin), the Bridge file (Markdown), Figma annotations (a Figma artboard) and the codebase tree (Markdown), each with its purpose.',
+    caption: 'The five context files behind V1.',
   },
 
-  // ── Drop an image in here. Uncomment once the file is in public/assets/media/
-  // { type: 'image', src: '/assets/media/handoff.png', alt: 'Handoff diagram', caption: 'Where motion falls out of the handoff' },
+  { type: 'h3', text: 'POP design system documentation' },
+  {
+    type: 'p',
+    text: 'These are Markdown documentation files that describe the Figma design system: its components, variants, tokens, usage rules, and patterns. Claude cannot directly read Figma files at the time of code generation in the Claude Desktop App setup. These MD files serve as a structured, readable snapshot of the design system that Claude can reference.',
+  },
+  { type: 'p', text: '**What they contain:**' },
+  {
+    type: 'ul',
+    items: [
+      'Component inventory: all components available in the Figma design system (e.g., Button, Badge, TextField, Card)',
+      'Variants and props for each component',
+      'Token definitions: colors, spacing, typography scales, elevation',
+      'Usage guidelines and do/don’t patterns from the design system',
+    ],
+  },
 
+  { type: 'h3', text: 'Bridge file' },
   {
     type: 'p',
-    text: 'Software has no physical feedback of its own, so it borrows from physical things: a button that gives when pressed, a toggle that slides on. Take that away and a working app feels static and a bit broken, because nothing shows cause and effect. Copying a visual design is easy now. How an interface behaves is what sets it apart.',
+    text: 'Without it, an AI reading isDisabled = True from Figma would likely write isDisabled = true in code, which doesn’t exist. The correct codebase parameter is enabled = false: an inverted boolean with a completely different name.',
   },
   {
     type: 'p',
-    text: 'Pull-to-refresh is a good example. Before it, refreshing a feed meant tapping a small button crammed into the navbar. In Tweetie, the Twitter client Loren Brichter built in 2009, adding other controls left no room for that button. He didn’t look for more screen space. He asked why refreshing couldn’t be part of the scroll gesture people were already making.',
+    text: 'A file that maps Figma design tokens and component names to their corresponding definitions in the codebase. The Design System MD files were used as input, along with manual review of the codebase, to produce the correct mappings.',
+  },
+  { type: 'p', text: 'What it contains:' },
+  {
+    type: 'ul',
+    items: [
+      'Token mappings: e.g., Figma color token surface/background/gray/subtle → the corresponding Kotlin variable or hex value used in the codebase',
+      'Component name mappings: e.g., Figma component name Badge/Subtle → the Kotlin class or composable name and its usage pattern',
+      'Any deviations or overrides where the design system and codebase diverge',
+    ],
   },
   {
-    type: 'quote',
-    text: 'Motion design earns its place when it makes an interaction understandable at the moment someone needs to understand it.',
+    type: 'image',
+    src: `${F}bridge-file.webp`,
+    width: 2000,
+    height: 991,
+    onPaper: true,
+    alt: 'An excerpt of the Bridge file: section A, parent color token mapping, the grey palette, a table mapping each Figma colour token (Greys/Grey-1000 to Grey-100) to its hex value, Kotlin file, codebase variable and code pattern.',
+    caption: 'A slice of the Bridge File: Figma colour tokens mapped to the codebase.',
+  },
+  {
+    type: 'p',
+    text: 'In Figma, a TextField has an Is Active: True / False property, a boolean property you flip on the frame to preview the active state. In the codebase, there is no isActive parameter anywhere. The active/focused visual state is derived internally from isFocused, which fires when the user actually taps the field. You cannot force-render the active state from outside the composable.',
+  },
+  {
+    type: 'p',
+    text: 'A Bridge File doesn’t just map design properties to code, it pre-resolves the three things an AI needs to avoid hallucinating:',
+  },
+  {
+    type: 'ol',
+    items: [
+      'The exact parameter name',
+      'The polarity of the value',
+      'Whether a property is something you pass in or something the component derives internally',
+    ],
+  },
+
+  { type: 'h3', text: 'Codebase tree' },
+  {
+    type: 'p',
+    text: 'When Claude generates code that needs to fit into an existing project, it needs to know where to import from, how files are named, and how the project is organised. Without this, it either reads every file in the repository (slow and token-expensive) or invents import paths. (An import path is simply the address of a file or component in your codebase.)',
+  },
+  {
+    type: 'p',
+    text: 'The codebase tree is a single Markdown file that solves this: directory structure, key file paths, import conventions, and any POP-specific patterns that differ from standard Kotlin. It’s the navigation layer. It tells Claude “here is where everything lives”, so generated code lands correctly the first time.',
+  },
+
+  { type: 'h3', text: 'Figma Annotations' },
+  { type: 'p', text: 'For each component in the design system, an annotation documents:' },
+  {
+    type: 'ul',
+    items: ['Component name and Figma node ID', 'Code import path', 'When to use / when not to use', 'Variants and tokens used', 'AI agent rules'],
+  },
+  {
+    type: 'p',
+    text: 'When Claude reads a Figma file via MCP, it reads all pages, including the annotation page. If annotations are structured consistently, Claude can cross-reference every component it finds in the design against the spec written for it. This is what closes the loop between “Claude sees a component” and “Claude knows exactly how to render it in code.”',
+  },
+
+  { type: 'h2', text: 'The workflow, step by step' },
+  {
+    type: 'ol',
+    items: [
+      'A user opens the Claude Desktop App and starts a new conversation.',
+      'The system prompt is loaded, setting Claude’s role as a Figma-to-code assistant with full knowledge of the POP design system and codebase conventions.',
+      'All context files are attached: Bridge File, Design System MD files, Codebase and the Codebase Tree.',
+      'The user provides the Figma screen URL.',
+      'Claude reads the screen via Figma MCP, identifies components and layout, cross-references against the Bridge File and design system docs, and generates Kotlin frontend code.',
+      'The production-ready Kotlin code is generated in Android Studio and uses correct tokens, component names, and import paths because it has the full context to do so.',
+      'Output is previewed on an Android mobile device.',
+    ],
+  },
+  {
+    type: 'image',
+    src: `${F}result.webp`,
+    width: 2000,
+    height: 1397,
+    onPaper: true,
+    alt: 'A “Choose a plan” screen as input from Figma next to the Android preview generated from it, nearly identical.',
+    caption: 'In: the Figma screen. Out: the Android preview generated from it.',
+  },
+
+  { type: 'h2', text: 'V1 result analysis' },
+  {
+    type: 'p',
+    text: '**~90% of generated screens match the Figma design without manual correction. The generated code achieved an 88% match with our existing codebase.**',
+  },
+  {
+    type: 'p',
+    text: 'The remaining 10% typically involves incorrect token color on the back chevron in the app bar, overflow issues in the tab stack, or minor button padding misalignments.',
+  },
+
+  { type: 'h2', text: 'Where things still break' },
+  {
+    type: 'ul',
+    items: [
+      'The Bridge File requires manual maintenance whenever the design system or codebase changes. Right now that’s a person’s job. We plan to automate this process in V2.',
+      '10% inaccuracy is still meaningful for production use. It’s not a blocker, but it’s not done.',
+    ],
+  },
+
+  { type: 'h2', text: 'What’s next' },
+  { type: 'p', text: 'V1 is live. We’re still breaking it, learning from it, and tightening the parts that aren’t right yet.' },
+  {
+    type: 'p',
+    text: 'The 90% is useful. The 10% is interesting because it’s telling us exactly where the context is thin, where the Bridge File has gaps, and where the architecture needs to evolve.',
+  },
+  {
+    type: 'p',
+    text: 'Currently, this process is executed through the Claude application. In V2, we plan to develop a dedicated platform powered by the Claude API, enabling designers to submit Figma links directly and initiate the workflow from a centralized interface.',
+  },
+  { type: 'p', text: 'We plan to add support for behaviors, frame navigation, and full workflow execution.' },
+  { type: 'p', text: 'There’s more to share. We’ll be back with it.' },
+  {
+    type: 'p',
+    text: 'This came together because of great collaboration. Special thanks to all who guided, challenged, and built this alongside.',
+  },
+  {
+    type: 'image',
+    src: `${F}the-team.webp`,
+    width: 2000,
+    height: 750,
+    flat: true,
+    alt: 'The team: Ritik Gupta, Design Technologist; Deepanshi Sharma, Product Designer; Kushagra Swami, AI Lead Product Designer; Arpit Bhatia, Head of Design; and Sneha, Senior Android Developer.',
+    caption: 'The team behind it.',
   },
 ];
 
@@ -405,7 +710,7 @@ export const BLOGS: Blog[] = [
       { src: '/assets/stickers/arc.webp',   x: 518, y: 290, w: 159.14 },
       { src: '/assets/stickers/bloom.webp', x: 534, y: 500, w: 125.44 },
     ],
-    blocks: [...PLACEHOLDER_INTRO, ...PLACEHOLDER_PROBLEM],
+    blocks: FIGMA_UI,
   },
 ];
 

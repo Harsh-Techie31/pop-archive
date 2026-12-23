@@ -1232,6 +1232,28 @@ a{color:inherit;text-decoration:none;}
   line-height:calc(24px * var(--s));
   color:rgba(13,13,13,.65);
 }
+/* art with its own rounded edge: a box shadow would be square behind it */
+.paper__body .figure--flat img{box-shadow:none;}
+.paper__body strong{font-weight:600;}
+.paper__body em{font-style:italic;}
+
+/* a boxed side note, set on the paper with a faint wash of ink */
+.paper__body > .aside{
+  padding:calc(22px * var(--s)) calc(26px * var(--s));
+  border-radius:calc(12px * var(--s));
+  background:rgba(13,13,13,.045);
+}
+.paper__body .aside p{
+  margin:0;
+  font-size:calc(16px * var(--s));
+  line-height:calc(26px * var(--s));
+}
+.paper__body .aside .aside__title{
+  margin:0 0 calc(8px * var(--s));
+  font-weight:600;
+  font-size:calc(18px * var(--s));
+  line-height:calc(28px * var(--s));
+}
 
 /* spacing comes after the type so it isn't out-specified by it: one blank
    line between blocks, and the frame's 31 under a section heading */
