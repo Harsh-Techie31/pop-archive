@@ -188,9 +188,9 @@ function spin(
     stage.style.transform = '';
   };
 
+
   const run = () => {
     if (cancelled) return;
-    stage.style.transform = '';
     /* The home page's copy (HomeView) is over everything and still holds the
        picked card, flat. Left there it hid the turn's first frames, and on an
        ease-out those are most of the rotation. In this one frame, where the
@@ -283,12 +283,25 @@ function spin(
   };
   const left = Math.max(0, turn.settleMs - (performance.now() - handover.at));
   const settled = new Promise<void>((r) => setTimeout(r, left));
-  void Promise.all([ready, settled]).then(go);
-  const cap = setTimeout(go, left + 100);
+  /* And a third: the reader drawn. It is built during the settle, but drawing
+     it (the folder, the sheet's grain, the paper) can take a slow machine
+     longer than the settle, and a turn started first waits on it frame by
+     frame — the stall. Three frames on from here the browser has had to
+     finish drawing this page (each frame waits for the one before to be on
+     screen), so the turn starts on a finished picture. On a fast machine that
+     is long done by the settle and changes nothing. */
+  const drawn = new Promise<void>((r) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+  );
+  void Promise.all([ready, settled, drawn]).then(go);
+  // the cover's decode gets 100ms past the settle; drawing, up to 600
+  const cap = setTimeout(() => void drawn.then(go), left + 100);
+  const hardCap = setTimeout(go, left + 600);
 
   return () => {
     cancelled = true;
     clearTimeout(cap);
+    clearTimeout(hardCap);
     if (t) clearTimeout(t);
     anim?.cancel();
     hold?.cancel();

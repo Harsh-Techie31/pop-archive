@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, type MouseEvent } from 'react';
+import { useEffect, useRef, type MouseEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { Blog } from '@/lib/content';
@@ -17,6 +17,31 @@ export default function NextCard({ next }: { next: Blog }) {
   const card = useRef<HTMLAnchorElement>(null);
   const href = `/${next.slug}`;
 
+  /* The page's links fetch their pages' data only once the folder has opened:
+     Next's own link prefetch fired mid-turn, as the links came into view, and
+     handling the replies cost the turn frames. */
+  useEffect(() => {
+    let idle = 0;
+    let poll = 0;
+    const fetchAhead = () => {
+      router.prefetch(href);
+      router.prefetch('/');
+    };
+    const wait = () => {
+      if (document.documentElement.hasAttribute('data-turning')) {
+        poll = window.setTimeout(wait, 250);
+        return;
+      }
+      idle = window.requestIdleCallback ? window.requestIdleCallback(fetchAhead, { timeout: 2000 }) : window.setTimeout(fetchAhead, 300);
+    };
+    wait();
+    return () => {
+      window.clearTimeout(poll);
+      if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
+      else window.clearTimeout(idle);
+    };
+  }, [router, href]);
+
   function go(e: MouseEvent) {
     if (reducedMotion() || !card.current || e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
@@ -26,7 +51,7 @@ export default function NextCard({ next }: { next: Blog }) {
 
   return (
     <div className="next__inner">
-      <Link className="next__link" href={href} onClick={go}>
+      <Link className="next__link" href={href} onClick={go} prefetch={false}>
         <img className="next__arrow" src="/assets/ui/arrow.svg" alt="" aria-hidden="true" />
         <span className="next__text">
           <span className="next__title">{next.title}</span>
@@ -39,6 +64,7 @@ export default function NextCard({ next }: { next: Blog }) {
         className="next__folder"
         href={href}
         onClick={go}
+        prefetch={false}
         data-theme={next.theme}
         aria-label={`Read ${next.title}`}
       >

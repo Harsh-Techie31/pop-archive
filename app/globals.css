@@ -105,6 +105,14 @@ a{color:inherit;text-decoration:none;}
 
 .view{position:relative;width:100%;}
 
+/* The home page waits, unseen, until its fonts and pictures are in, then
+   arrives whole (app/layout.tsx, components/HomeView.tsx). Without it, it
+   built up in front of the reader in pieces: dashed outlines, then stickers
+   floating on nothing, then one folder at a time. */
+html.home-pending .view--home{opacity:0;}
+html.home-arriving .view--home:not(.view--ghost){animation:home-in 360ms var(--fade-ease) both;}
+@keyframes home-in{from{opacity:0;}}
+
 /* ─────────────────────────────────────────────── home */
 .view--home{
   height:100svh;
@@ -873,8 +881,17 @@ a{color:inherit;text-decoration:none;}
    the same value, so dropping .is-opening changes nothing on screen */
 
 /* the document and everything laid on it waits under the cover. The tab is not
-   in here: it carries the card's title through the turn and stays. */
+   in here: it carries the card's title through the turn and stays.
+   Out of the turn entirely: left in, it was drawn again with the folder at
+   the scale the turn starts at, a big raster on the turn's first frame. */
 .view--reader.is-turning :is(.paper,.stickers,.paper__clip){visibility:hidden;}
+/* The turn is one animation of the stage's transform from just under its own
+   size (0.989 along, squeezed across) to 1. Left to itself the browser
+   re-draws the folder, its sheet and its cover at the animation's scale on the
+   turn's first frame — on a slow machine a ~60–200ms stall right as it starts.
+   Pinned, the drawing made while the others were leaving is kept and moved;
+   being within 1% of the final scale, it can't visibly soften. */
+.view--reader.is-spinning :is(.sheet__stage,.folder-cover,.sheet__tab){will-change:transform;}
 .view--reader.is-opening :is(.paper,.paper__clip){
   visibility:visible;
   animation:under-cover var(--flap-open-ms,560ms) linear both;
@@ -882,7 +899,10 @@ a{color:inherit;text-decoration:none;}
 /* held back until the cover is off the upright, then simply there — the reveal
    is the cover moving, not the document appearing */
 @keyframes under-cover{
-  from,52%{opacity:0;}
+  /* not 0: at 0 the browser skips drawing it, and the drawing would land on
+     the frame it shows. At 0.2%, under the cover, it is drawn unseen from the
+     start of the swing and simply there when the cover lets it into view. */
+  from,52%{opacity:.002;}
   to{opacity:1;}
 }
 
@@ -1000,11 +1020,23 @@ a{color:inherit;text-decoration:none;}
 }
 .sticker{
   position:absolute;display:block;pointer-events:auto;
-  filter:drop-shadow(0 10px 16px rgba(0,0,0,.34));
   cursor:grab;touch-action:none;user-select:none;-webkit-user-drag:none;
-  transition:filter .2s var(--ease-soft),scale .2s var(--ease);
+  transition:scale .2s var(--ease);
 }
 .sticker:hover{scale:1.035;}
+.sticker > picture{display:block;}
+.sticker img{display:block;width:100%;height:auto;max-width:none;pointer-events:none;-webkit-user-drag:none;}
+.sticker__art{position:relative;}
+/* The shadow: black silhouettes of the sticker, blurred once and then only
+   faded and moved (components/Stickers.tsx). Blur radii are half the old
+   drop-shadow's, which is how drop-shadow's blur maps onto blur(). At rest it
+   is the near one, the old drop-shadow(0 10px 16px rgba(0,0,0,.34)). */
+.sticker .sticker__shadow{
+  position:absolute;left:0;top:0;
+  transition:opacity .2s var(--ease-soft),transform .2s var(--ease-soft);
+}
+.sticker .sticker__shadow--near{filter:brightness(0) blur(8px);opacity:.34;transform:translateY(10px);}
+.sticker .sticker__shadow--far{filter:brightness(0) blur(13px);opacity:0;transform:translateY(22px);}
 
 /* ── stickers being stuck on ─────────────────────────────────────
    Once the flap has landed, one at a time in a shuffled order with uneven
@@ -1028,35 +1060,50 @@ a{color:inherit;text-decoration:none;}
 .view--reader:not(.is-turning) .stickers.is-ready .sticker{
   animation:stick var(--stick-ms,420ms) linear var(--stick-delay,0ms) backwards;
 }
+.view--reader:not(.is-turning) .stickers.is-ready .sticker__shadow--far{
+  animation:stick-far var(--stick-ms,420ms) linear var(--stick-delay,0ms) backwards;
+}
+.view--reader:not(.is-turning) .stickers.is-ready .sticker__shadow--near{
+  animation:stick-near var(--stick-ms,420ms) linear var(--stick-delay,0ms) backwards;
+}
 @keyframes stick{
   0%{
     opacity:0;
     transform:translate(calc(-6px * var(--s)),calc(-22px * var(--s))) scale(1.16) rotate(var(--stick-turn,-3deg));
-    filter:drop-shadow(0 calc(46px * var(--s)) calc(30px * var(--s)) rgba(0,0,0,.14));
     animation-timing-function:cubic-bezier(.22,.61,.36,1);
   }
   18%{opacity:1;}
   62%{
     transform:translate(0,0) scale(1) rotate(0deg);
-    filter:drop-shadow(0 10px 16px rgba(0,0,0,.34));
     animation-timing-function:cubic-bezier(.33,0,.67,1);
   }
   80%{
     transform:translate(0,0) scale(.975) rotate(0deg);
-    filter:drop-shadow(0 6px 9px rgba(0,0,0,.4));
     animation-timing-function:cubic-bezier(.33,0,.4,1);
   }
   100%{
     opacity:1;
     transform:translate(0,0) scale(1) rotate(0deg);
-    filter:drop-shadow(0 10px 16px rgba(0,0,0,.34));
   }
 }
-.sticker.is-held{
-  cursor:grabbing;scale:1.07;z-index:20;
-  filter:drop-shadow(0 22px 26px rgba(0,0,0,.45));
-  transition:none;
+/* The shadow on the same clock: in the air it is the far one, wide and faint
+   and well below (the old 0 46px 30px at 14%); it tightens into the near one
+   as the sticker lands, darkens on the press, and settles. */
+@keyframes stick-far{
+  0%{opacity:.14;transform:translateY(calc(46px * var(--s)));animation-timing-function:cubic-bezier(.22,.61,.36,1);}
+  62%,100%{opacity:0;transform:translateY(22px);}
 }
+@keyframes stick-near{
+  0%{opacity:0;transform:translateY(calc(46px * var(--s)));animation-timing-function:cubic-bezier(.22,.61,.36,1);}
+  62%{opacity:.34;transform:translateY(10px);animation-timing-function:cubic-bezier(.33,0,.67,1);}
+  80%{opacity:.4;transform:translateY(6px);animation-timing-function:cubic-bezier(.33,0,.4,1);}
+  100%{opacity:.34;transform:translateY(10px);}
+}
+/* lifted: the far, softer shadow, as drop-shadow(0 22px 26px rgba(0,0,0,.45)) was */
+.sticker.is-held{cursor:grabbing;scale:1.07;z-index:20;transition:none;}
+.sticker.is-held .sticker__shadow{transition:none;}
+.sticker.is-held .sticker__shadow--near{opacity:0;}
+.sticker.is-held .sticker__shadow--far{opacity:.45;}
 
 /* ── the paper the blog is written on ───────────────────────────── */
 /* Inside the folder's pocket, on the frame's own numbers: 843.045 wide, 13.58

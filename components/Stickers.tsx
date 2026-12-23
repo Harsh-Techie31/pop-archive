@@ -56,7 +56,7 @@ function Sticker({
   const [held, setHeld] = useState(false);
   const grab = useRef<Grab | null>(null);
 
-  function down(e: PointerEvent<HTMLImageElement>) {
+  function down(e: PointerEvent<HTMLSpanElement>) {
     if (!bounds.current) return;
     e.preventDefault();
     const r = e.currentTarget.getBoundingClientRect();
@@ -71,7 +71,7 @@ function Sticker({
     setHeld(true);
   }
 
-  function move(e: PointerEvent<HTMLImageElement>) {
+  function move(e: PointerEvent<HTMLSpanElement>) {
     const g = grab.current;
     if (!g) return;
     const x = e.clientX - g.b.left - g.dx;
@@ -87,26 +87,36 @@ function Sticker({
     setHeld(false);
   }
 
+  /* The shadow is two black silhouettes of the sticker, blurred once — a soft
+     far one and a tight near one — that fade and move under it. Animating the
+     shadow itself (a drop-shadow filter) made the browser repaint every sticker
+     on every frame of its landing, a stall on slower machines; these are
+     drawn once and only faded and moved. Hidden in the narrow layout, so none
+     of the three is downloaded there. */
   return (
-    // hidden in the narrow layout, so not downloaded there
-    <NarrowBlank>
-      <img
-        className={`sticker${held ? ' is-held' : ''}`}
-        src={spot.src}
-        alt=""
-        draggable={false}
-        style={{
-          left: pos ? `${pos.left}px` : `calc(${spot.x}px * var(--s))`,
-          top: pos ? `${pos.top}px` : `calc(${spot.y}px * var(--s))`,
-          width: `calc(${spot.w}px * var(--s))`,
-          ['--stick-delay' as string]: stick ? `${stick.at}ms` : undefined,
-          ['--stick-turn' as string]: stick ? `${stick.turn.toFixed(2)}deg` : undefined,
-        }}
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={up}
-        onPointerCancel={up}
-      />
-    </NarrowBlank>
+    <span
+      className={`sticker${held ? ' is-held' : ''}`}
+      style={{
+        left: pos ? `${pos.left}px` : `calc(${spot.x}px * var(--s))`,
+        top: pos ? `${pos.top}px` : `calc(${spot.y}px * var(--s))`,
+        width: `calc(${spot.w}px * var(--s))`,
+        ['--stick-delay' as string]: stick ? `${stick.at}ms` : undefined,
+        ['--stick-turn' as string]: stick ? `${stick.turn.toFixed(2)}deg` : undefined,
+      }}
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={up}
+    >
+      <NarrowBlank>
+        <img className="sticker__shadow sticker__shadow--far" src={spot.src} alt="" draggable={false} />
+      </NarrowBlank>
+      <NarrowBlank>
+        <img className="sticker__shadow sticker__shadow--near" src={spot.src} alt="" draggable={false} />
+      </NarrowBlank>
+      <NarrowBlank>
+        <img className="sticker__art" src={spot.src} alt="" draggable={false} />
+      </NarrowBlank>
+    </span>
   );
 }

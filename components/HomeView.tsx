@@ -8,6 +8,22 @@ import { reducedMotion, setPending } from '@/lib/transition';
 import { exitSpan, readTurnVars, settleCssVars } from '@/lib/turnVars';
 import { CardArt, CardCover, StickerLayer } from './Card';
 
+/* the open folder's own pictures, warmed with the readers (below) */
+const READER_UI = [
+  '/assets/ui/clip.webp',
+  '/assets/ui/paper-noise.svg',
+  '/assets/ui/medium.webp',
+  '/assets/ui/chevron.svg',
+  '/assets/ui/arrow.svg',
+  '/assets/ui/divider.svg',
+  '/assets/ui/tv-set.svg',
+  '/assets/ui/tv-screen.svg',
+  '/assets/ui/tv-glare.svg',
+  '/assets/ui/play.svg',
+  '/assets/ui/tv-grain.webp',
+  '/assets/folder/grain.webp',
+];
+
 export default function HomeView() {
   const router = useRouter();
   const main = useRef<HTMLElement>(null);
@@ -43,7 +59,34 @@ export default function HomeView() {
           void img.decode?.().catch(() => {});
         }
       }
+      /* …and everything else the open folder draws, so none of it is fetched
+         or decoded while the folder is turning: the paper's clip and speckle,
+         the grain, the TV, the stickers, the first article picture */
+      const extras = new Set([
+        ...READER_UI,
+        ...BLOGS.flatMap((b) => b.stickers.map((st) => st.src)),
+        ...BLOGS.flatMap((b) => b.blocks.flatMap((bl) => (bl.type === 'tvVideo' && bl.poster ? [bl.poster] : []))),
+      ]);
+      for (const src of extras) {
+        const img = new Image();
+        img.src = src;
+        void img.decode?.().catch(() => {});
+      }
     };
+    /* the picked card's cover, held back until the page is on screen
+       (Card.tsx: CardCover) — the head script in layout.tsx swaps
+       home-pending for home-arriving when it reveals the page */
+    const root = document.documentElement;
+    let reveal: MutationObserver | undefined;
+    if (root.classList.contains('home-pending')) {
+      reveal = new MutationObserver(() => {
+        if (root.classList.contains('home-pending')) return;
+        reveal?.disconnect();
+        loadCovers();
+      });
+      reveal.observe(root, { attributes: true, attributeFilter: ['class'] });
+    } else loadCovers();
+
     let idle = 0;
     const schedule = () => {
       idle = window.requestIdleCallback
@@ -58,6 +101,7 @@ export default function HomeView() {
     if (legacy && BLOGS.some((b) => b.slug === legacy)) router.replace(`/${legacy}`);
 
     return () => {
+      reveal?.disconnect();
       window.removeEventListener('load', schedule);
       if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
       else window.clearTimeout(idle);
@@ -171,9 +215,12 @@ export default function HomeView() {
       front?.remove();
     }, span + 140);
 
-    /* The turn waits for the settle to finish. The reader is pushed a touch
-       early so its first layout and the cover's decode happen while the others
-       are still leaving, rather than in the turn's own first frames. */
+    /* The turn waits for the settle to finish. The reader is pushed straight
+       away — as soon as the frame that starts the exit is on screen — so its
+       build (render, layout, the first raster: ~100ms on a slow machine) runs
+       during the settle, under the leaving folders, whose slide and fade run on
+       the compositor and don't wait for it. Pushed 90ms before the turn, as it
+       was, that work landed on the turn's first frames and stalled them. */
     setPending(slug, from);
     let gone = false;
     const go = () => {
@@ -181,7 +228,7 @@ export default function HomeView() {
       gone = true;
       router.push(`/${slug}`);
     };
-    setTimeout(go, Math.max(0, turn.settleMs - 90));
+    requestAnimationFrame(() => setTimeout(go, 0));
   }
 
   /* The copy is built on the press, which lands ~100ms before the click, not
@@ -189,6 +236,7 @@ export default function HomeView() {
      composited over the page on every hover frame. Its art is the same,
      already-decoded bitmaps as the page's, so it is drawn on its first frame. */
   function prime() {
+    loadCovers();
     if (!busy.current && main.current && !ghostRef.current) ghostRef.current = makeGhost(main.current, 'ghost');
   }
 
@@ -288,6 +336,18 @@ function makeFront(ghost: HTMLElement): HTMLElement {
   renameIds(front, 'ghost-front');
   document.body.appendChild(front);
   return front;
+}
+
+/* gives each card's cover (Card.tsx: CardCover) its real source; a no-op
+   for the ones already filled */
+function loadCovers() {
+  document.querySelectorAll<HTMLImageElement>('img.folder__cover-art[data-src]').forEach((img) => {
+    img.sizes = img.dataset.sizes ?? '';
+    img.srcset = img.dataset.srcset ?? '';
+    img.src = img.dataset.src!;
+    img.removeAttribute('data-src');
+    void img.decode?.().catch(() => {});
+  });
 }
 
 function makeGhost(from: HTMLElement, suffix: string): HTMLElement {

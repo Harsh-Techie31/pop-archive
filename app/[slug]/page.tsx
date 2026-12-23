@@ -46,7 +46,8 @@ export default async function ReaderPage({ params }: Props) {
       <link rel="preload" as="image" href="/assets/folder/grain.webp" media="(min-width: 901px)" />
       {/* the black bar above the folder */}
       <header className="reader__bar">
-        <Link className="back" href="/">
+        {/* fetched once the folder has opened (components/NextCard.tsx) */}
+        <Link className="back" href="/" prefetch={false}>
           <img src="/assets/ui/chevron.svg" alt="" aria-hidden="true" />
           <span>Back to home</span>
         </Link>

@@ -103,12 +103,16 @@ export function CardCover({ slug, theme }: { slug: string; theme: string }) {
         height: `${((h / CARD_H) * 100).toFixed(4)}%`,
       }}
     >
-      {/* only seen once a card is picked: kept out of the way of the first paint */}
+      {/* Only seen once a card is picked, so it is not fetched with the page:
+         its source waits in data-* until HomeView's loadCovers() fills it in,
+         once the page has appeared (or on a press, if that comes first).
+         Fetched with the page, the three covers (~565KB) took bandwidth from
+         the folders themselves and held the first reveal back. */}
       <img
         className="folder__cover-art"
-        src={art.coverFlat}
-        srcSet={[1024, 1536].map((w) => `${art.coverFlat.replace(/\.webp$/, `-${w}.webp`)} ${w}w`).concat(`${art.coverFlat} 2048w`).join(', ')}
-        sizes={ART_SIZES}
+        data-src={art.coverFlat}
+        data-srcset={[1024, 1536].map((w) => `${art.coverFlat.replace(/\.webp$/, `-${w}.webp`)} ${w}w`).concat(`${art.coverFlat} 2048w`).join(', ')}
+        data-sizes={ART_SIZES}
         alt=""
         draggable={false}
         fetchPriority="low"

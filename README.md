@@ -135,6 +135,15 @@ Per the hand-off, the orange set is itself a recoloured stand-in until the real 
   never over "Archive". On a very short window the front folder shows less, down to
   `FRONT_MIN` (its full summary), before the strips thin down to `STRIP_MIN`.
 
+- **Appearing whole.** On a slow line the page used to build up in pieces (outlines, then the
+  logo, then stickers floating over nothing, then one folder at a time). Now a script in
+  `<head>` (`HOME_GATE` in `app/layout.tsx`) keeps the home view hidden until its fonts and
+  pictures are decoded, then fades it in at once over 360ms (`home-pending` / `home-arriving`
+  in `app/globals.css`). It never waits more than 3s, and only on a fresh load of `/` — going
+  back from a reader is not held. The picked card's cover (only seen in a pick) is left out of
+  the page's first download and filled in once the page is up (`loadCovers()` in
+  `HomeView`), so it doesn't take bandwidth from the folders.
+
 ## Opening a folder — the rotation
 
 The folder starts turning the instant it's clicked:
@@ -162,6 +171,13 @@ The folder starts turning the instant it's clicked:
 - The reader's header (back link, title, summary, divider, read time) **fades in as one**, from
   0 to 100% on a soft ease-out, as the folder comes round to 90° (`head-in` in
   `app/globals.css`). The old letter-by-letter reveal is switched off.
+- **The reader is built during the settle**, the frame after the click, so the work of
+  rendering it lands while the picked folder is standing still, not as the turn starts.
+  `ReaderShell` starts the turn once the reader has been drawn as well as the settle being
+  over (with a cap so it can never hang). Everything the open folder draws — the paper's clip
+  and speckle, the grain, the TV, the stickers — is fetched and decoded while the home page
+  sits idle (`warm()` in `HomeView`), and the reader's links (Back, the next blog) only
+  prefetch once the open has finished (`NextCard`, `prefetch={false}` on Back).
 - Picking the next blog at the end of an article turns its little card open the same way.
 - Opened directly from a link there is no turn and the text is simply there. Under
   `prefers-reduced-motion` the whole thing is skipped.
@@ -251,6 +267,16 @@ fixed a measured stall or a wasted download):
   **only write CSS variables on `:root` when they change** (lib/fit.ts) — every write restyles
   the whole page.
 - Fonts are WOFF2.
+- **Never animate `filter`** — it is redrawn on the main thread every frame. The stickers'
+  drop shadows are static pre-blurred copies of each sticker (`.sticker__shadow` in
+  `app/globals.css`) whose opacity and position animate instead; the old animated
+  `drop-shadow` was the one dropped frame left after a folder landed.
+- **Anything that scales during an animation gets `will-change: transform` for its length**
+  (the turning folder, cover and tab label, under `.is-spinning`) — without it the browser
+  re-rasters them at the new scale on the turn's first frame, a 100ms+ freeze with no GPU.
+- **Pre-draw what is about to be uncovered at opacity .002, not 0** (`under-cover`): at 0 the
+  browser skips drawing it, so the paper was drawn on the frame the cover swung away.
+- **Nothing loads during the turn.** No route prefetches, no new pictures; warm them first.
 
 ## Dev-only tuners
 
