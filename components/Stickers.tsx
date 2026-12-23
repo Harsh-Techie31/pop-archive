@@ -108,15 +108,43 @@ function Sticker({
       onPointerUp={up}
       onPointerCancel={up}
     >
-      <NarrowBlank>
-        <img className="sticker__shadow sticker__shadow--far" src={spot.src} alt="" draggable={false} />
-      </NarrowBlank>
-      <NarrowBlank>
-        <img className="sticker__shadow sticker__shadow--near" src={spot.src} alt="" draggable={false} />
-      </NarrowBlank>
-      <NarrowBlank>
-        <img className="sticker__art" src={spot.src} alt="" draggable={false} />
-      </NarrowBlank>
+      <StickerArt src={spot.src} />
     </span>
+  );
+}
+
+function StickerArt({ src }: { src: string }) {
+  return (
+    <>
+      <NarrowBlank>
+        <img className="sticker__shadow sticker__shadow--far" src={src} alt="" draggable={false} />
+      </NarrowBlank>
+      <NarrowBlank>
+        <img className="sticker__shadow sticker__shadow--near" src={src} alt="" draggable={false} />
+      </NarrowBlank>
+      <NarrowBlank>
+        <img className="sticker__art" src={src} alt="" draggable={false} />
+      </NarrowBlank>
+    </>
+  );
+}
+
+/* The same stickers, still, on the inside of the cover (CoverBack), so they
+   swing over with it already stuck on and land exactly where the real ones are
+   (globals.css, .stickers-still). Only seen during the opening: once the cover
+   lands it is hidden and the real, draggable ones take over. */
+export function StickersStill({ list }: { list: StickerSpot[] }) {
+  return (
+    <div className="stickers-still" aria-hidden="true">
+      {list.map((s, i) => (
+        <span
+          key={i}
+          className="sticker"
+          style={{ left: `calc(${s.x}px * var(--s))`, top: `calc(${s.y}px * var(--s))`, width: `calc(${s.w}px * var(--s))` }}
+        >
+          <StickerArt src={s.src} />
+        </span>
+      ))}
+    </div>
   );
 }

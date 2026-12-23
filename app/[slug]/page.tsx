@@ -7,7 +7,7 @@ import { cardArt } from '@/lib/art';
 import { COVER_STRETCH, READER_WIDEN } from '@/lib/reader';
 import OpenFolderArt, { CoverBack } from '@/components/OpenFolderArt';
 import Article from '@/components/Article';
-import Stickers from '@/components/Stickers';
+import Stickers, { StickersStill } from '@/components/Stickers';
 import { CoverStitch } from '@/components/Stitch';
 import { NarrowBlank } from '@/components/Card';
 import PaperSheet from '@/components/PaperSheet';
@@ -78,7 +78,9 @@ export default async function ReaderPage({ params }: Props) {
                 <CoverStitch src={art.base} orient="reader" />
               </div>
               {/* inside: the open sheet's left half (components/OpenFolderArt.tsx) */}
-              <CoverBack src={art.fold} />
+              <CoverBack src={art.fold}>
+                <StickersStill list={blog.stickers} />
+              </CoverBack>
             </div>
           </div>
           <p className="sheet__tab">{blog.title}</p>

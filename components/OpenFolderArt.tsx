@@ -92,7 +92,7 @@ export default function OpenFolderArt({ src }: { src: string }) {
    own centre, so local x lands on stage x − 881.22 — that is [−882.22, +1]:
    the sheet's whole left part, plus one unit over the fold so the two halves
    overlap rather than meet on an anti-aliased hairline. */
-export function CoverBack({ src }: { src: string }) {
+export function CoverBack({ src, children }: { src: string; children?: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const run = useFolderRun(ref);
   const extra = run?.extra ?? 0;
@@ -103,6 +103,8 @@ export function CoverBack({ src }: { src: string }) {
         style={run ? { height: Math.round((OPEN_BOX[1] + extra) * run.s) } : undefined}
       >
         <Sheet src={src} extra={extra} />
+        {/* what lies on the cover once it is open — the stickers — riding on it */}
+        {children}
       </div>
     </div>
   );

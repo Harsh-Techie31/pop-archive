@@ -178,6 +178,13 @@ The folder starts turning the instant it's clicked:
   and speckle, the grain, the TV, the stickers — is fetched and decoded while the home page
   sits idle (`warm()` in `HomeView`), and the reader's links (Back, the next blog) only
   prefetch once the open has finished (`NextCard`, `prefetch={false}` on Back).
+- **The swing reveals a finished page.** As the cover swings off, the paper — clip, stamp,
+  Medium row, heading and article — is already there under it, so the cover moving away is
+  the whole reveal. The stickers ride over on the inside of the cover, already stuck on: a
+  still copy of them (`StickersStill` in `components/Stickers.tsx`) sits on `CoverBack` at
+  exactly the spot the real ones have once it lies flat, and on the frame it lands the cover
+  goes and the real, draggable ones show over the same pixels. So after a flip there is no
+  sticker drop-in; a direct visit still plays it.
 - Picking the next blog at the end of an article turns its little card open the same way.
 - Opened directly from a link there is no turn and the text is simply there. Under
   `prefers-reduced-motion` the whole thing is skipped.
@@ -274,8 +281,9 @@ fixed a measured stall or a wasted download):
 - **Anything that scales during an animation gets `will-change: transform` for its length**
   (the turning folder, cover and tab label, under `.is-spinning`) — without it the browser
   re-rasters them at the new scale on the turn's first frame, a 100ms+ freeze with no GPU.
-- **Pre-draw what is about to be uncovered at opacity .002, not 0** (`under-cover`): at 0 the
-  browser skips drawing it, so the paper was drawn on the frame the cover swung away.
+- **Draw what is about to be uncovered before it is seen.** The paper is fully drawn under the
+  cover from the swing's first frame (`.is-opening` in `app/globals.css`); something left at
+  opacity 0 or hidden until the moment it shows is drawn on that frame instead.
 - **Nothing loads during the turn.** No route prefetches, no new pictures; warm them first.
 
 ## Dev-only tuners

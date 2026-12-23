@@ -892,19 +892,12 @@ html.home-arriving .view--home:not(.view--ghost){animation:home-in 360ms var(--f
    Pinned, the drawing made while the others were leaving is kept and moved;
    being within 1% of the final scale, it can't visibly soften. */
 .view--reader.is-spinning :is(.sheet__stage,.folder-cover,.sheet__tab){will-change:transform;}
-.view--reader.is-opening :is(.paper,.paper__clip){
-  visibility:visible;
-  animation:under-cover var(--flap-open-ms,560ms) linear both;
-}
-/* held back until the cover is off the upright, then simply there — the reveal
-   is the cover moving, not the document appearing */
-@keyframes under-cover{
-  /* not 0: at 0 the browser skips drawing it, and the drawing would land on
-     the frame it shows. At 0.2%, under the cover, it is drawn unseen from the
-     start of the swing and simply there when the cover lets it into view. */
-  from,52%{opacity:.002;}
-  to{opacity:1;}
-}
+/* The swing: the page, its clip and everything on it are simply there under
+   the cover from its first frame, so the cover moving off is the whole reveal,
+   as with a real folder. (They used to be held at 0.2% until the cover was past
+   upright and then faded up, which showed the empty inside of the folder for
+   the first half of the swing.) */
+.view--reader.is-opening :is(.paper,.paper__clip){visibility:visible;}
 
 /* ── the folder opened flat ──────────────────────────────────────
    "<Colour> folder open.svg" (Figma 2494:4437): cover, body and tab as ONE
@@ -1057,13 +1050,13 @@ html.home-arriving .view--home:not(.view--ghost){animation:home-in 360ms var(--f
    turning, they are off. The animation's fill is backwards only: once it is
    done the sticker's own styles (hover, the held lift) are in charge again. */
 .stickers:not(.is-ready) .sticker{visibility:hidden;}
-.view--reader:not(.is-turning) .stickers.is-ready .sticker{
+.view--reader:not(.is-turning):not(.is-from-card) .stickers.is-ready .sticker{
   animation:stick var(--stick-ms,420ms) linear var(--stick-delay,0ms) backwards;
 }
-.view--reader:not(.is-turning) .stickers.is-ready .sticker__shadow--far{
+.view--reader:not(.is-turning):not(.is-from-card) .stickers.is-ready .sticker__shadow--far{
   animation:stick-far var(--stick-ms,420ms) linear var(--stick-delay,0ms) backwards;
 }
-.view--reader:not(.is-turning) .stickers.is-ready .sticker__shadow--near{
+.view--reader:not(.is-turning):not(.is-from-card) .stickers.is-ready .sticker__shadow--near{
   animation:stick-near var(--stick-ms,420ms) linear var(--stick-delay,0ms) backwards;
 }
 @keyframes stick{
@@ -1099,6 +1092,21 @@ html.home-arriving .view--home:not(.view--ghost){animation:home-in 360ms var(--f
   80%{opacity:.4;transform:translateY(6px);animation-timing-function:cubic-bezier(.33,0,.4,1);}
   100%{opacity:.34;transform:translateY(10px);}
 }
+/* Arrived from a card, the stickers come in already stuck, on the inside of
+   the swinging cover: a still copy of them (components/Stickers.tsx,
+   StickersStill) laid on CoverBack at the very spot the real ones sit once the
+   cover is flat. On the frame it lands the cover goes and the real ones show,
+   over the same pixels, so there is no drop-in after a flip (above, only a
+   direct visit plays it). The copy sits on the open sheet's own coordinates,
+   whose origin is the stage's −(882.22 + --widen); the real layer's left edge
+   is at −880.32 + 46.6 + --widen / 2, so the copy goes 48.5 + 1.5 × --widen in. */
+.stickers-still{
+  position:absolute;top:0;bottom:0;right:0;
+  left:calc((48.5 + 1.5 * var(--widen, 0)) * 1px * var(--s));
+  pointer-events:none;
+}
+.stickers-still .sticker{pointer-events:none;cursor:auto;transition:none;}
+
 /* lifted: the far, softer shadow, as drop-shadow(0 22px 26px rgba(0,0,0,.45)) was */
 .sticker.is-held{cursor:grabbing;scale:1.07;z-index:20;transition:none;}
 .sticker.is-held .sticker__shadow{transition:none;}

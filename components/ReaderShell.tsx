@@ -97,6 +97,9 @@ export default function ReaderShell({ slug, children }: { slug: string; children
           /* one class for all three, so the rules that only care "is the cover
              still on it" do not have to list every phase */
           phase && 'is-turning',
+          /* arrived through the turn, for the whole visit: the stickers came in
+             on the cover, so they are not dropped in again once it lands */
+          from && 'is-from-card',
           revealing && 'is-revealing',
         ]
           .filter(Boolean)
