@@ -612,42 +612,30 @@ html.home-arriving .view--home:not(.view--ghost){animation:home-in 360ms var(--f
 /* the round button, once the bar has scrolled out from under it: frosted
    glass centred on the chevron, growing in as the words go. Drawn behind the
    chevron rather than padding it, so the chevron stays put. */
-/* Glass in three layers: ::before is the pane — the blurred, brightened
-   backdrop with a tint that's lighter at the top, and a soft inner glow;
-   ::after is its rim, a hairline ring catching the light bright on the upper
-   left and lower right and fading out between; the chevron sits over both. */
-.back__icon::before,
-.back__icon::after{
+/* Glass with no drawn edge: the pane is the backdrop blurred and lifted a
+   little toward white, and the only thing that marks its rim is light
+   gathering just inside it — soft inner glows, brighter upper left, fainter
+   lower right — with a faint shadow underneath to float it. */
+.back__icon::before{
   content:'';position:absolute;left:50%;top:50%;
-  box-sizing:border-box;
   width:calc(56px * var(--s));height:calc(56px * var(--s));
   border-radius:50%;
+  background:
+    radial-gradient(80% 70% at 30% 25%,rgba(255,255,255,.1),rgba(255,255,255,0) 70%),
+    rgba(255,255,255,.12);
+  -webkit-backdrop-filter:blur(16px) brightness(1.06);
+  backdrop-filter:blur(16px) brightness(1.06);
+  box-shadow:
+    inset calc(1.5px * var(--s)) calc(1.5px * var(--s)) calc(5px * var(--s)) rgba(255,255,255,.22),
+    inset calc(-1.5px * var(--s)) calc(-1.5px * var(--s)) calc(5px * var(--s)) rgba(255,255,255,.12),
+    0 calc(4px * var(--s)) calc(14px * var(--s)) rgba(0,0,0,.12);
   opacity:0;transform:translate(-50%,-50%) scale(.6);
   transition:opacity .2s var(--ease-soft),transform var(--back-ms) var(--ease);
   pointer-events:none;
 }
-.back__icon::before{
-  background:
-    radial-gradient(120% 90% at 30% 0%,rgba(255,255,255,.3),rgba(255,255,255,0) 60%),
-    linear-gradient(160deg,rgba(255,255,255,.34),rgba(255,255,255,.18) 55%,rgba(255,255,255,.24));
-  -webkit-backdrop-filter:blur(14px) saturate(1.1) brightness(1.08);
-  backdrop-filter:blur(14px) saturate(1.1) brightness(1.08);
-  box-shadow:
-    inset 0 calc(1px * var(--s)) calc(2px * var(--s)) rgba(255,255,255,.45),
-    inset 0 calc(-6px * var(--s)) calc(12px * var(--s)) rgba(255,255,255,.08),
-    0 calc(6px * var(--s)) calc(18px * var(--s)) rgba(0,0,0,.18);
-}
-.back__icon::after{
-  padding:calc(1.5px * var(--s));
-  background:linear-gradient(135deg,rgba(255,255,255,.95),rgba(255,255,255,.32) 38%,rgba(255,255,255,.26) 62%,rgba(255,255,255,.8));
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
-  -webkit-mask-composite:xor;
-  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
-}
 .back img{z-index:1;}
-.back.is-floating .back__icon::before,
-.back.is-floating .back__icon::after{opacity:1;transform:translate(-50%,-50%) scale(1);}
-.back.is-floating img{filter:brightness(1.12) drop-shadow(0 1px 1.5px rgba(0,0,0,.25));}
+.back.is-floating .back__icon::before{opacity:1;transform:translate(-50%,-50%) scale(1);}
+.back.is-floating img{filter:brightness(1.12) drop-shadow(0 1px 1px rgba(0,0,0,.12));}
 /* hover dims the chevron and words, never the button itself: an ancestor
    under full opacity would cut the backdrop blur off */
 .back:hover :is(img,.back__label){opacity:.6;}
