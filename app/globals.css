@@ -1356,7 +1356,8 @@ html.home-arriving .view--home:not(.view--ghost){animation:home-in 360ms var(--f
   line-height:calc(24px * var(--s));
   color:rgba(13,13,13,.65);
 }
-/* art with its own rounded edge: a box shadow would be square behind it */
+/* art that keeps its own background but lies flat on the page: no shadow
+   lifting it off the paper (and none square behind a rounded edge) */
 .paper__body .figure--flat img{box-shadow:none;}
 .paper__body strong{font-weight:600;}
 .paper__body em{font-style:italic;}

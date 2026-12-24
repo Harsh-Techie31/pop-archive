@@ -49,8 +49,8 @@ export type Block =
   | { type: 'aside'; title: string; text: string }
   /* onPaper: a diagram on a flat light background, drawn as if on the page
      itself: no shadow, and its background melts into the paper.
-     flat: no shadow, for art that has its own rounded edge (a square shadow
-     would show behind its transparent corners).
+     flat: no shadow, for art that keeps its own background but should lie
+     flat on the page rather than float off it (a card, a screenshot).
      tune: names a size, --size-<tune> on :root (0.3 – 1 of the column), with
      a dev slider in components/SizeTuner.tsx */
   | { type: 'image'; src: string; alt?: string; caption?: string; onPaper?: boolean; flat?: boolean; tune?: string; width?: number; height?: number }
@@ -477,6 +477,7 @@ const CATALOGUE: Block[] = [
     src: '/assets/media/catalogue/three-phases.webp',
     width: 1436,
     height: 382,
+    onPaper: true,
     alt: 'Three pipelines: core editing, automated QC, and failure re-editing, feeding a production-ready catalogue',
     caption: 'Three pipelines, one loop: edit → QC → re-edit what failed.',
   },
@@ -500,6 +501,7 @@ const CATALOGUE: Block[] = [
     src: '/assets/media/catalogue/phase-1-edit.webp',
     width: 2048,
     height: 668,
+    flat: true,
     alt: 'The Phase 1 n8n workflow',
     caption: 'Phase 1: sheet → filter → loop → fetch both images → Gemini edit → Supabase → back to the sheet.',
   },
@@ -518,6 +520,7 @@ const CATALOGUE: Block[] = [
     src: '/assets/media/catalogue/phase-2-qc.webp',
     width: 1700,
     height: 440,
+    flat: true,
     alt: 'The Phase 2 QC workflow in n8n',
     caption: 'Phase 2: one Gemini check per image, split into passed and failed.',
   },
@@ -536,6 +539,7 @@ const CATALOGUE: Block[] = [
     src: '/assets/media/catalogue/phase-3-re-edit.webp',
     width: 2100,
     height: 724,
+    flat: true,
     alt: 'The Phase 3 re-editing workflow in n8n',
     caption: 'Phase 3: the failure reason goes back into the prompt.',
   },

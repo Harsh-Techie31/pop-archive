@@ -29,7 +29,9 @@ export default function BackLink() {
     const watch = () => {
       io?.disconnect();
       // the link is fixed, so this is the same wherever the page is scrolled
-      const edge = Math.round(link.getBoundingClientRect().bottom) + 8;
+      // (clamped: mid-entrance it can sit above the screen, and a negative
+      // edge would make the margin "--Npx", which the observer throws on)
+      const edge = Math.max(0, Math.round(link.getBoundingClientRect().bottom) + 8);
       io = new IntersectionObserver(([e]) => setFloating(!e.isIntersecting), {
         rootMargin: `-${edge}px 0px 0px 0px`,
       });
