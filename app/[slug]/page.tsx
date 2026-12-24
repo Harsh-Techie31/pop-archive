@@ -1,6 +1,5 @@
 import type { CSSProperties } from 'react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BLOGS, getBlog, nextBlog } from '@/lib/content';
 import { cardArt } from '@/lib/art';
@@ -15,6 +14,7 @@ import ReaderShell from '@/components/ReaderShell';
 import GlyphText from '@/components/GlyphText';
 import ShareButton from '@/components/ShareButton';
 import NextCard from '@/components/NextCard';
+import BackLink from '@/components/BackLink';
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -44,13 +44,10 @@ export default async function ReaderPage({ params }: Props) {
     <ReaderShell key={blog.slug} slug={blog.slug}>
       {/* the open sheet's grain, wide screens only (components/OpenFolderArt.tsx) */}
       <link rel="preload" as="image" href="/assets/folder/grain.webp" media="(min-width: 901px)" />
+      {/* stays on screen at its spot on the bar, whatever the scroll (components/BackLink.tsx) */}
+      <BackLink />
       {/* the black bar above the folder */}
       <header className="reader__bar">
-        {/* fetched once the folder has opened (components/NextCard.tsx) */}
-        <Link className="back" href="/" prefetch={false}>
-          <img src="/assets/ui/chevron.svg" alt="" aria-hidden="true" />
-          <span>Back to home</span>
-        </Link>
         <GlyphText as="h2" className="reader__title" text={blog.title} />
         <GlyphText className="reader__dek" text={blog.dek} />
         <span className="reader__rule" aria-hidden="true" />

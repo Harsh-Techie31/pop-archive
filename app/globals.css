@@ -581,17 +581,37 @@ html.home-arriving .view--home:not(.view--ghost){animation:home-in 360ms var(--f
   position:relative;z-index:3;background:var(--ink);
   height:calc(246.335px * var(--s));
 }
+/* Fixed, at the spot the frame puts it on the bar, so it never scrolls away
+   (components/BackLink.tsx). Above the folder (the sheet is 4) and under the
+   pick's floating copy of the home page (50). */
 .back{
-  position:absolute;
+  position:fixed;z-index:6;
   left:calc(99.243px * var(--s));
   top:calc(47.198px * var(--s));
   height:calc(44px * var(--s));
   display:flex;align-items:center;gap:calc(10px * var(--s));
   font-size:calc(20px * var(--s));letter-spacing:-.02em;
-  transition:opacity .2s var(--ease-soft);
+  transition:opacity .2s var(--fade-ease);
 }
-.back:hover{opacity:.6;}
+.back > *{position:relative;transition:opacity .2s var(--ease-soft);}
+.back:hover > *{opacity:.6;}
 .back img{width:calc(32px * var(--s));height:calc(32px * var(--s));display:block;}
+/* the pill, once the bar has scrolled out from under it: drawn behind the
+   chevron and words rather than padding them, so they don't move */
+.back::before{
+  content:'';position:absolute;
+  inset:0 calc(-20px * var(--s)) 0 calc(-14px * var(--s));
+  border-radius:999px;background:var(--ink);
+  box-shadow:0 calc(4px * var(--s)) calc(14px * var(--s)) rgba(0,0,0,.22);
+  opacity:0;transition:opacity .2s var(--ease-soft);
+}
+.back.is-floating::before{opacity:1;}
+/* while the folder turns it goes under it, as the rest of the bar does — but
+   over the bar itself (1 during the turn, 3 after it), or the bar's black
+   covers it for the swing */
+.view--reader.is-turning .back{z-index:4;}
+/* and it steps aside for the TV played full screen */
+.view--reader:has(.tvplayer.is-zoomed) .back{opacity:0;pointer-events:none;}
 
 .reader__title{
   position:absolute;margin:0;

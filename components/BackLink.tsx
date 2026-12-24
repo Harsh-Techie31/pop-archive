@@ -1,0 +1,52 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
+
+/* "Back to home", kept on screen at its own spot however far down the article
+   you are (position: fixed, globals.css). At the top it is plain text on the
+   black bar, as the frame has it; once the bar has scrolled out from under it,
+   a dark pill fades in behind it so it reads over the folder, the stickers and
+   the paper, and fades out again on the way back up.
+
+   It lives outside the bar: the bar sits under the folder (z-index 3 against
+   the sheet's 4), and a fixed child can't rise above its parent's layer.
+
+   The switch is an IntersectionObserver on the bar, its top margin pulled down
+   to the link's bottom edge, so the pill is on exactly while the bar no longer
+   reaches below the link. No scroll handler; re-made when the window resizes,
+   since the link's size follows --s. */
+export default function BackLink() {
+  const ref = useRef<HTMLAnchorElement>(null);
+  const [floating, setFloating] = useState(false);
+
+  useEffect(() => {
+    const link = ref.current;
+    const bar = document.querySelector<HTMLElement>('.reader__bar');
+    if (!link || !bar) return;
+    let io: IntersectionObserver | undefined;
+    const watch = () => {
+      io?.disconnect();
+      // the link is fixed, so this is the same wherever the page is scrolled
+      const edge = Math.round(link.getBoundingClientRect().bottom) + 8;
+      io = new IntersectionObserver(([e]) => setFloating(!e.isIntersecting), {
+        rootMargin: `-${edge}px 0px 0px 0px`,
+      });
+      io.observe(bar);
+    };
+    watch();
+    window.addEventListener('resize', watch);
+    return () => {
+      window.removeEventListener('resize', watch);
+      io?.disconnect();
+    };
+  }, []);
+
+  return (
+    /* fetched once the folder has opened (components/NextCard.tsx) */
+    <Link ref={ref} className={`back${floating ? ' is-floating' : ''}`} href="/" prefetch={false}>
+      <img src="/assets/ui/chevron.svg" alt="" aria-hidden="true" />
+      <span>Back to home</span>
+    </Link>
+  );
+}
