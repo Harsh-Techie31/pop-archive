@@ -253,6 +253,10 @@ html.home-arriving .view--home:not(.view--ghost){animation:home-in 360ms var(--f
   width:calc(100% - var(--pad) * 2px * var(--s));
   aspect-ratio:1443.43/961.78;
   transform:translateY(var(--lift));
+  /* the folder's own drop shadow, from Figma's effects panel (X 15, Y -9,
+     blur 16.3, spread 0, black at 25%), tightened and darkened a little so
+     it reads against the busy background without spreading too wide */
+  filter:drop-shadow(calc(15px * var(--s)) calc(-9px * var(--s)) calc(12px * var(--s)) rgba(0,0,0,.45));
   /* kept on its own layer, so a hover moves a finished bitmap instead of
      promoting (and redrawing) the folder on every hover start */
   will-change:transform;
@@ -589,23 +593,66 @@ html.home-arriving .view--home:not(.view--ghost){animation:home-in 360ms var(--f
   left:calc(99.243px * var(--s));
   top:calc(47.198px * var(--s));
   height:calc(44px * var(--s));
-  display:flex;align-items:center;gap:calc(10px * var(--s));
+  display:flex;align-items:center;
   font-size:calc(20px * var(--s));letter-spacing:-.02em;
   transition:opacity .2s var(--fade-ease);
+  --back-ms:320ms;
 }
-.back > *{position:relative;transition:opacity .2s var(--ease-soft);}
-.back:hover > *{opacity:.6;}
-.back img{width:calc(32px * var(--s));height:calc(32px * var(--s));display:block;}
-/* the pill, once the bar has scrolled out from under it: drawn behind the
-   chevron and words rather than padding them, so they don't move */
-.back::before{
-  content:'';position:absolute;
-  inset:0 calc(-20px * var(--s)) 0 calc(-14px * var(--s));
-  border-radius:999px;background:var(--ink);
-  box-shadow:0 calc(4px * var(--s)) calc(14px * var(--s)) rgba(0,0,0,.22);
-  opacity:0;transition:opacity .2s var(--ease-soft);
+.back__icon{position:relative;display:block;width:calc(32px * var(--s));height:calc(32px * var(--s));}
+.back img{position:relative;width:100%;height:100%;display:block;transition:opacity .2s var(--ease-soft);}
+/* the words fold into the chevron: their width closes to nothing, taking the
+   gap with it, while they fade, so the chevron never moves */
+.back__label{
+  display:block;overflow:hidden;white-space:nowrap;
+  max-width:calc(140px * var(--s));
+  margin-left:calc(10px * var(--s));
+  transition:max-width var(--back-ms) var(--ease),margin-left var(--back-ms) var(--ease),opacity .2s var(--ease-soft);
 }
-.back.is-floating::before{opacity:1;}
+.back.is-floating .back__label{max-width:0;margin-left:0;opacity:0;}
+/* the round button, once the bar has scrolled out from under it: frosted
+   glass centred on the chevron, growing in as the words go. Drawn behind the
+   chevron rather than padding it, so the chevron stays put. */
+/* Glass in three layers: ::before is the pane — the blurred, brightened
+   backdrop with a tint that's lighter at the top, and a soft inner glow;
+   ::after is its rim, a hairline ring catching the light bright on the upper
+   left and lower right and fading out between; the chevron sits over both. */
+.back__icon::before,
+.back__icon::after{
+  content:'';position:absolute;left:50%;top:50%;
+  box-sizing:border-box;
+  width:calc(56px * var(--s));height:calc(56px * var(--s));
+  border-radius:50%;
+  opacity:0;transform:translate(-50%,-50%) scale(.6);
+  transition:opacity .2s var(--ease-soft),transform var(--back-ms) var(--ease);
+  pointer-events:none;
+}
+.back__icon::before{
+  background:
+    radial-gradient(120% 90% at 30% 0%,rgba(255,255,255,.3),rgba(255,255,255,0) 60%),
+    linear-gradient(160deg,rgba(255,255,255,.34),rgba(255,255,255,.18) 55%,rgba(255,255,255,.24));
+  -webkit-backdrop-filter:blur(14px) saturate(1.1) brightness(1.08);
+  backdrop-filter:blur(14px) saturate(1.1) brightness(1.08);
+  box-shadow:
+    inset 0 calc(1px * var(--s)) calc(2px * var(--s)) rgba(255,255,255,.45),
+    inset 0 calc(-6px * var(--s)) calc(12px * var(--s)) rgba(255,255,255,.08),
+    0 calc(6px * var(--s)) calc(18px * var(--s)) rgba(0,0,0,.18);
+}
+.back__icon::after{
+  padding:calc(1.5px * var(--s));
+  background:linear-gradient(135deg,rgba(255,255,255,.95),rgba(255,255,255,.32) 38%,rgba(255,255,255,.26) 62%,rgba(255,255,255,.8));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+}
+.back img{z-index:1;}
+.back.is-floating .back__icon::before,
+.back.is-floating .back__icon::after{opacity:1;transform:translate(-50%,-50%) scale(1);}
+.back.is-floating img{filter:brightness(1.12) drop-shadow(0 1px 1.5px rgba(0,0,0,.25));}
+/* hover dims the chevron and words, never the button itself: an ancestor
+   under full opacity would cut the backdrop blur off */
+.back:hover :is(img,.back__label){opacity:.6;}
+.back.is-floating:hover img{opacity:1;}
+.back.is-floating:hover .back__icon::before{filter:brightness(1.15);}
 /* while the folder turns it goes under it, as the rest of the bar does — but
    over the bar itself (1 during the turn, 3 after it), or the bar's black
    covers it for the swing */
@@ -1351,6 +1398,15 @@ html.home-arriving .view--home:not(.view--ghost){animation:home-in 360ms var(--f
 .paper__body > figure + *{margin-top:calc(40px * var(--s));}
 .paper__body li + li{margin-top:0;}
 .paper__body figcaption{margin-top:calc(10px * var(--s));}
+
+/* the tear between two pages (components/PaperArticle.tsx): real space in
+   the flow, PAGE_BREAK_H tall — the last page's bottom air, the open gap
+   where whatever sits behind the paper shows through, and the next page's
+   top air. The sheets are placed off where it lands, so it carries none of
+   the spacing rules above, and whatever comes right before it gives up its
+   margin-bottom (a figure's) so the page ends where that block does. */
+.paper__body > .paper__gap{margin:0 !important;}
+.paper__body > *:has(+ .paper__gap){margin-bottom:0 !important;}
 
 /* media still to come (lib/content.ts, 'slot'): an empty frame of the piece's
    own proportions, ruled in pencil, saying what goes there */

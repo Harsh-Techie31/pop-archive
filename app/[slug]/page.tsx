@@ -5,14 +5,12 @@ import { BLOGS, getBlog, nextBlog } from '@/lib/content';
 import { cardArt } from '@/lib/art';
 import { COVER_STRETCH, READER_WIDEN } from '@/lib/reader';
 import OpenFolderArt, { CoverBack } from '@/components/OpenFolderArt';
-import Article from '@/components/Article';
 import Stickers, { StickersStill } from '@/components/Stickers';
 import { CoverStitch } from '@/components/Stitch';
 import { NarrowBlank } from '@/components/Card';
-import PaperSheet from '@/components/PaperSheet';
+import PaperArticle from '@/components/PaperArticle';
 import ReaderShell from '@/components/ReaderShell';
 import GlyphText from '@/components/GlyphText';
-import ShareButton from '@/components/ShareButton';
 import NextCard from '@/components/NextCard';
 import BackLink from '@/components/BackLink';
 
@@ -87,39 +85,7 @@ export default async function ReaderPage({ params }: Props) {
           </NarrowBlank>
 
           <article className="paper">
-            <PaperSheet />
-            <p className="paper__stamp">
-              <span aria-hidden="true">·</span> Declassified <span aria-hidden="true">·</span>
-            </p>
-            {blog.medium && (
-              <p className="paper__also">
-                <span className="paper__also-lead">Also find this on</span>
-                <a className="medium" href={blog.medium} target="_blank" rel="noopener noreferrer">
-                  <img className="medium__mark" src="/assets/ui/medium.webp" alt="" draggable={false} />
-                  <span>Medium</span>
-                </a>
-              </p>
-            )}
-            <div className="paper__content">
-              <h1 className="paper__head">{blog.heading ?? blog.title}</h1>
-              {(blog.author || blog.date) && (
-                <p className="paper__date">
-                  {blog.author}
-                  {blog.author && blog.date && <span className="paper__dot" aria-hidden="true" />}
-                  {blog.date}
-                </p>
-              )}
-              <ShareButton />
-              <span className="paper__hr" aria-hidden="true" />
-              <div className="paper__body">
-                <Article blocks={blog.blocks} />
-              </div>
-            </div>
-            <p className="paper__end">
-              <Spark />
-              <span>The End</span>
-              <Spark />
-            </p>
+            <PaperArticle blog={blog} />
           </article>
         </div>
       </div>
@@ -129,16 +95,5 @@ export default async function ReaderPage({ params }: Props) {
         <NextCard next={next} />
       </footer>
     </ReaderShell>
-  );
-}
-
-function Spark() {
-  return (
-    <svg className="spark" viewBox="0 0 21 21" aria-hidden="true">
-      <path
-        d="M10.5 0c1 5.5 5 9.5 10.5 10.5C15.5 11.5 11.5 15.5 10.5 21 9.5 15.5 5.5 11.5 0 10.5 5.5 9.5 9.5 5.5 10.5 0Z"
-        fill="currentColor"
-      />
-    </svg>
   );
 }

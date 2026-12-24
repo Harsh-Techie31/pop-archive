@@ -54,6 +54,72 @@ export function holeCentres(h: number): number[] {
   return out;
 }
 
+/* ── pagination: tearing one long article into page-sized sheets ──
+   PAGE_TARGET_H is how far a page runs before it looks for somewhere safe to
+   tear; PAGE_GAP is the air left between two torn pages, where whatever sits
+   behind the paper shows through. */
+export const PAGE_TARGET_H = 1700;
+export const PAGE_GAP = 32;
+/* paper left blank under a page's last block and above the next page's first
+   (which still carries its own usual margin on top of this) */
+export const PAGE_AIR_BOTTOM = 64;
+export const PAGE_AIR_TOP = 34;
+/* the spacer opened in the flow at a tear: bottom air + open gap + top air */
+export const PAGE_BREAK_H = PAGE_AIR_BOTTOM + PAGE_GAP + PAGE_AIR_TOP;
+
+/* Choose where to tear: `safeCuts` is every point that is safe to cut at (a
+   block's own bottom edge, so a paragraph, image or video is never split),
+   in order, over the article's natural length `totalH` — before any gap is
+   added. Walking down in `target`-sized steps, each tear snaps back to the
+   latest safe cut at or before it; only a single block running past a whole
+   page on its own pushes the tear forward to its end. A trailing page under
+   40% of a full one is folded into the page before it rather than left on
+   its own. */
+export function paginate(safeCuts: number[], totalH: number, target = PAGE_TARGET_H): number[] {
+  const breaks: number[] = [];
+  let cursor = 0;
+  for (;;) {
+    const want = cursor + target;
+    if (want >= totalH) break;
+    let pick: number | undefined;
+    for (const y of safeCuts) {
+      if (y <= cursor + 1) continue;
+      if (y <= want) pick = y;
+      else {
+        pick ??= y; // the first block that alone runs past the target
+        break;
+      }
+    }
+    if (pick === undefined || pick >= totalH - 1) break;
+    breaks.push(pick);
+    cursor = pick;
+  }
+  if (breaks.length && totalH - breaks[breaks.length - 1] < target * 0.4) breaks.pop();
+  return breaks;
+}
+
+/* every hole's y down the WHOLE article, ignoring the gaps between pages —
+   kept to one pitch across the tears, as if punched before it was torn into
+   pages rather than starting fresh on each one */
+export function allHoleYs(totalH: number): number[] {
+  const out: number[] = [];
+  for (let y = HOLE_Y0, k = 0; y < totalH; k++) {
+    out.push(y);
+    y = HOLE_Y1 + k * HOLE_PITCH;
+  }
+  return out;
+}
+
+/* a page's own holes: the ones from that continuous run which land inside
+   it, far enough from its own torn top and bottom, re-centred on its top */
+export function pageHoleYs(globalYs: number[], start: number, h: number): number[] {
+  const edge = TOOTH.depth + 8;
+  return globalYs
+    .filter((y) => y >= start && y < start + h)
+    .map((y) => y - start)
+    .filter((y) => y - HOLE_R > edge && y + HOLE_R < h - edge);
+}
+
 /* the outline: top teeth left → right, down the right side, bottom teeth
    right → left, back up the left side */
 export function paperOutline(h: number): string {

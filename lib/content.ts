@@ -10,6 +10,7 @@
      heading    the article heading printed on the paper (falls back to title)
      date       the line under it, e.g. "October 20, 2026"
      medium     link for "Also find this on Medium" — leave it out to hide the row
+     substack   link for "Also find this on Substack", used when there's no medium
      theme      "blue" | "orange" | "green"  (folder colour, inside + out)
      stickers   draggable stickers, design px from the sticker layer's top-left
                 — x from the opened cover's far edge, y from the folder's top
@@ -88,6 +89,8 @@ export type Blog = {
   author?: string; // the byline before the date, "Author name • date"
   /** "Also find this on Medium" — leave out to hide the row */
   medium?: string;
+  /** "Also find this on Substack", for a blog that isn't on Medium */
+  substack?: string;
   theme: 'blue' | 'orange' | 'green';
   /** design px inside the opened folder */
   stickers: StickerSpot[];
@@ -555,6 +558,7 @@ export const BLOGS: Blog[] = [
     readTime: '3m read',
     heading: 'Catalogue Image Editing, End to End',
     date: 'September 8, 2026',
+    substack: 'https://harsh3101.substack.com/p/end-to-end-e-commerce-catalogue-image',
     theme: 'green',
     /* in the strip left of the paper (0 → 207 design px); drag them anywhere */
     stickers: [
@@ -571,7 +575,7 @@ export const BLOGS: Blog[] = [
     readTime: '5m read',
     heading: 'Motion to Code',
     date: 'October 20, 2026',
-    medium: 'https://medium.com/',
+    medium: 'https://medium.com/@deepanshi.sharma2722/figma-motion-to-code-closing-the-gap-between-design-and-delivery-a9ccad8e8c14',
     theme: 'blue',
     /* design px from the folder's top-left, in the strip left of the paper
        (0 → 207) since the page was widened; drag them anywhere */
@@ -703,7 +707,7 @@ export const BLOGS: Blog[] = [
     readTime: '10m read',
     heading: 'Figma UI to Code',
     date: 'October 20, 2026',
-    medium: 'https://medium.com/',
+    medium: 'https://medium.com/@deepanshi.sharma2722/figma-ui-to-android-code-e54718fb7286',
     theme: 'orange',
     stickers: [
       { src: '/assets/stickers/figma.webp', x: 522, y: 56,  w: 149.49 },

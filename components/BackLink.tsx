@@ -6,8 +6,9 @@ import { useEffect, useRef, useState } from 'react';
 /* "Back to home", kept on screen at its own spot however far down the article
    you are (position: fixed, globals.css). At the top it is plain text on the
    black bar, as the frame has it; once the bar has scrolled out from under it,
-   a dark pill fades in behind it so it reads over the folder, the stickers and
-   the paper, and fades out again on the way back up.
+   the words fold away and the chevron is left on its own in a frosted round
+   button, so it reads over the folder, the stickers and the paper. On the way
+   back up it opens out into the words again.
 
    It lives outside the bar: the bar sits under the folder (z-index 3 against
    the sheet's 4), and a fixed child can't rise above its parent's layer.
@@ -44,9 +45,11 @@ export default function BackLink() {
 
   return (
     /* fetched once the folder has opened (components/NextCard.tsx) */
-    <Link ref={ref} className={`back${floating ? ' is-floating' : ''}`} href="/" prefetch={false}>
-      <img src="/assets/ui/chevron.svg" alt="" aria-hidden="true" />
-      <span>Back to home</span>
+    <Link ref={ref} className={`back${floating ? ' is-floating' : ''}`} href="/" prefetch={false} aria-label="Back to home">
+      <span className="back__icon" aria-hidden="true">
+        <img src="/assets/ui/chevron.svg" alt="" />
+      </span>
+      <span className="back__label" aria-hidden="true">Back to home</span>
     </Link>
   );
 }

@@ -13,6 +13,7 @@ const READER_UI = [
   '/assets/ui/clip.webp',
   '/assets/ui/paper-noise.svg',
   '/assets/ui/medium.webp',
+  '/assets/ui/substack.svg',
   '/assets/ui/chevron.svg',
   '/assets/ui/arrow.svg',
   '/assets/ui/divider.svg',
