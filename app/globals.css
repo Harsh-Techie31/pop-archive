@@ -1239,8 +1239,11 @@ html.home-arriving .view--home:not(.view--ghost){animation:home-in 360ms var(--f
 /* "Also find this on [Me] Medium": the line's left at 116.877, the icon at
    252.877, 52.04 (24 × 23.8), "Medium" 5 after it with a dotted underline —
    dots 2.2 across, one every 4.93, under the word at 75.7 → 77.9. */
+/* z-index: .paper__content starts at the paper's top (its padding is what
+   puts the heading down) and comes later, so without one it lies over this
+   row and takes every click meant for the link */
 .paper__also{
-  position:absolute;margin:0;
+  position:absolute;margin:0;z-index:1;
   left:calc(116.877px * var(--s));
   top:calc(52.04px * var(--s));
   height:calc(23.8px * var(--s));
