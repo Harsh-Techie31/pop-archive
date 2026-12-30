@@ -44,8 +44,21 @@ export default function PaperArticle({ blog }: { blog: Blog }) {
 
     const recompute = () => {
       const s = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--s')) || 1;
-      const paperTop = paper.getBoundingClientRect().top;
-      const paperH = paper.getBoundingClientRect().height;
+      /* While the folder turns the paper is rotated, squeezed and cut to the
+         folder's length, so what is on screen says nothing about its layout:
+         read off it, the sheet came out a third of its length, and the cover
+         swung open on text lying on bare folder. The offsets ignore transforms
+         and scrollHeight the cut. They are whole pixels, so the finer
+         measurement is taken once the folder has landed. */
+      const turning = !!paper.closest('.is-turning');
+      const paperTop = turning ? 0 : paper.getBoundingClientRect().top;
+      const paperH = turning ? paper.scrollHeight : paper.getBoundingClientRect().height;
+      const boxOf = (el: HTMLElement) => {
+        if (!turning) return el.getBoundingClientRect();
+        let top = 0;
+        for (let e: HTMLElement | null = el; e && e !== paper; e = e.offsetParent as HTMLElement | null) top += e.offsetTop;
+        return { top, bottom: top + el.offsetHeight, height: el.offsetHeight };
+      };
 
       // 1 — where to tear. Read the flow as it would be with no tears: every
       // spacer already open is subtracted from what follows it, so nothing in
@@ -55,7 +68,7 @@ export default function PaperArticle({ blog }: { blog: Blog }) {
       const gapTops: number[] = [];
       let opened = 0;
       for (const el of Array.from(body.children) as HTMLElement[]) {
-        const r = el.getBoundingClientRect();
+        const r = boxOf(el);
         if (el.classList.contains('paper__gap')) {
           gapTops.push((r.top - paperTop) / s);
           opened += r.height;

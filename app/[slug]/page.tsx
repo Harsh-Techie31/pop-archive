@@ -6,6 +6,7 @@ import { cardArt } from '@/lib/art';
 import { COVER_STRETCH, READER_WIDEN } from '@/lib/reader';
 import OpenFolderArt, { CoverBack } from '@/components/OpenFolderArt';
 import Stickers, { StickersStill } from '@/components/Stickers';
+import { CoverArt } from '@/components/CoverArt';
 import { CoverStitch } from '@/components/Stitch';
 import { NarrowBlank } from '@/components/Card';
 import PaperArticle from '@/components/PaperArticle';
@@ -67,9 +68,7 @@ export default async function ReaderPage({ params }: Props) {
             <div className="folder-cover__face">
               {/* outside: the flap, its own thread, square at the fold */}
               <div className="folder-cover__front">
-                <NarrowBlank>
-                  <img className="folder-cover__art" src={art.cover} alt="" draggable={false} />
-                </NarrowBlank>
+                <CoverArt src={art.cover} />
                 <CoverStitch src={art.base} orient="reader" />
               </div>
               {/* inside: the open sheet's left half (components/OpenFolderArt.tsx) */}

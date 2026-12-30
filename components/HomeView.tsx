@@ -1,28 +1,14 @@
 'use client';
 
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import { BLOGS } from '@/lib/content';
-import { ART_SIZES, HOME_STICKERS, NARROW, artSrcSet, cardArt } from '@/lib/art';
-import { reducedMotion, setPending } from '@/lib/transition';
+import { HOME_STICKERS } from '@/lib/art';
+import { arriveHome, onPageReady, takeBoot } from '@/lib/gate';
+import { ART_WAIT_MS, LOGO, atMost, warmReader } from '@/lib/warm';
+import { reducedMotion, setPending, whenTurned } from '@/lib/transition';
 import { exitSpan, readTurnVars, settleCssVars } from '@/lib/turnVars';
 import { CardArt, CardCover, StickerLayer } from './Card';
-
-/* the open folder's own pictures, warmed with the readers (below) */
-const READER_UI = [
-  '/assets/ui/clip.webp',
-  '/assets/ui/paper-noise.svg',
-  '/assets/ui/medium.webp',
-  '/assets/ui/substack.svg',
-  '/assets/ui/chevron.svg',
-  '/assets/ui/arrow.svg',
-  '/assets/ui/divider.svg',
-  '/assets/ui/tv-set.webp',
-  '/assets/ui/tv-screen.webp',
-  '/assets/ui/play.svg',
-  '/assets/ui/tv-grain.webp',
-  '/assets/folder/grain.webp',
-];
 
 export default function HomeView() {
   const router = useRouter();
@@ -32,77 +18,46 @@ export default function HomeView() {
      on the press (see prime / makeGhost) */
   const ghostRef = useRef<HTMLElement | null>(null);
 
-  useEffect(() => {
-    /* Warm the pixels as well as the routes, once the home page itself has
-       loaded: started on mount, the three readers' data and art competed with
-       the home page's own images on a slow connection.
-       The reader's folder and its cover
-       are the two heavy bitmaps in the turn, and decoding them on the click
-       lands in the same frames as the route commit — which is most of why the
-       turn used to play in one or two frames. Decoded here, at idle, the turn
-       starts on art that is already in the raster cache. */
-    const warm = () => {
-      BLOGS.forEach((b) => router.prefetch(`/${b.slug}`));
-      // the narrow reader has no folder to turn, so there is nothing to warm
-      if (window.matchMedia(NARROW).matches) return;
-      for (const b of BLOGS) {
-        const art = cardArt(b.slug);
-        for (const src of [art.fold, art.cover]) {
-          const img = new Image();
-          // the same candidate the reader's <img> will pick, not the largest
-          const set = artSrcSet(src);
-          if (set) {
-            img.sizes = ART_SIZES;
-            img.srcset = set;
-          }
-          img.src = src;
-          void img.decode?.().catch(() => {});
-        }
-      }
-      /* …and everything else the open folder draws, so none of it is fetched
-         or decoded while the folder is turning: the paper's clip and speckle,
-         the grain, the TV, the stickers, the first article picture */
-      const extras = new Set([
-        ...READER_UI,
-        ...BLOGS.flatMap((b) => b.stickers.map((st) => st.src)),
-        ...BLOGS.flatMap((b) => b.blocks.flatMap((bl) => (bl.type === 'tvVideo' && bl.poster ? [bl.poster] : []))),
-      ]);
-      for (const src of extras) {
-        const img = new Image();
-        img.src = src;
-        void img.decode?.().catch(() => {});
-      }
-    };
-    /* the picked card's cover, held back until the page is on screen
-       (Card.tsx: CardCover) — the head script in layout.tsx swaps
-       home-pending for home-arriving when it reveals the page */
-    const root = document.documentElement;
-    let reveal: MutationObserver | undefined;
-    if (root.classList.contains('home-pending')) {
-      reveal = new MutationObserver(() => {
-        if (root.classList.contains('home-pending')) return;
-        reveal?.disconnect();
-        loadCovers();
-      });
-      reveal.observe(root, { attributes: true, attributeFilter: ['class'] });
-    } else loadCovers();
+  /* Come back to from a reader, the page is held until its pictures are in, as
+     it is on a fresh load (where the <head> script has already done it). */
+  const booted = useRef<boolean | null>(null);
+  useLayoutEffect(() => {
+    booted.current ??= takeBoot('home');
+    if (!booted.current) arriveHome();
+  }, []);
 
-    let idle = 0;
-    const schedule = () => {
-      idle = window.requestIdleCallback
-        ? window.requestIdleCallback(warm, { timeout: 2000 })
-        : window.setTimeout(warm, 400);
+  /* set by a pick: stop warming the other folders, its own needs the line */
+  const picked = useRef(false);
+
+  useEffect(() => {
+    /* Warm the pixels as well as the routes, once the home page itself is on
+       screen. The reader's folder and its cover are the two heavy bitmaps in
+       the turn, and decoding them on the click lands in the same frames as the
+       route commit — which is most of why the turn used to play in one or two
+       frames. Decoded here, at idle, the turn starts on art that is already in
+       the raster cache. One folder at a time, so the first is whole soonest. */
+    const warm = async () => {
+      BLOGS.forEach((b) => router.prefetch(`/${b.slug}`));
+      for (const b of BLOGS) {
+        if (picked.current) return;
+        await warmReader(b.slug);
+      }
     };
-    if (document.readyState === 'complete') schedule();
-    else window.addEventListener('load', schedule, { once: true });
+    let idle = 0;
+    const cancelReady = onPageReady(() => {
+      loadCovers(); // the picked card's cover, held back until now (Card.tsx: CardCover)
+      idle = window.requestIdleCallback
+        ? window.requestIdleCallback(() => void warm(), { timeout: 2000 })
+        : window.setTimeout(() => void warm(), 400);
+    });
 
     // old links used #slug — send them to the real page
     const legacy = window.location.hash.slice(1);
     if (legacy && BLOGS.some((b) => b.slug === legacy)) router.replace(`/${legacy}`);
 
     return () => {
-      reveal?.disconnect();
-      window.removeEventListener('load', schedule);
+      picked.current = true;
+      cancelReady();
       if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
       else window.clearTimeout(idle);
       // a warm ghost nobody picked; one that is mid-exit removes itself
@@ -137,6 +92,8 @@ export default function HomeView() {
       return;
     }
     busy.current = true;
+    picked.current = true;
+    const art = atMost(ART_WAIT_MS, warmReader(slug, true));
 
     const cards = [...main.current.querySelectorAll<HTMLElement>('.folder')];
     const hovered = cards.map((c) => c.matches(':hover') || c.matches(':focus-visible'));
@@ -208,27 +165,35 @@ export default function HomeView() {
       g.classList.add('is-leaving');
       g.querySelector('.stack')?.classList.add('is-exiting');
     }
-    /* The copy comes down once the last folder is clear of the bottom edge. */
+    /* The copy comes down once the last folder is clear of the bottom edge, and
+       not before the reader's folder has taken over from the picked card in it:
+       on a slow line the reader comes later than that, and taking the copy down
+       on the clock alone left an empty screen. */
     const span = Math.max(turn.settleMs, exitSpan(turn, leaving.length));
-    setTimeout(() => {
+    const cleared = new Promise<void>((r) => setTimeout(r, span + 140));
+    setPending(slug, from);
+    void Promise.all([cleared, atMost(15000, whenTurned())]).then(() => {
       ghost.remove();
       front?.remove();
-    }, span + 140);
+    });
 
     /* The turn waits for the settle to finish. The reader is pushed straight
        away — as soon as the frame that starts the exit is on screen — so its
        build (render, layout, the first raster: ~100ms on a slow machine) runs
        during the settle, under the leaving folders, whose slide and fade run on
        the compositor and don't wait for it. Pushed 90ms before the turn, as it
-       was, that work landed on the turn's first frames and stalled them. */
-    setPending(slug, from);
+       was, that work landed on the turn's first frames and stalled them.
+
+       It does wait for the folder's own pictures. They are nearly always in by
+       now (warm, above, and the hover); if not, the picked card stands where it
+       is until they are, rather than turning into an empty outline. */
     let gone = false;
     const go = () => {
       if (gone) return;
       gone = true;
       router.push(`/${slug}`);
     };
-    requestAnimationFrame(() => setTimeout(go, 0));
+    requestAnimationFrame(() => setTimeout(() => void art.then(go), 0));
   }
 
   /* The copy is built on the press, which lands ~100ms before the click, not
@@ -251,9 +216,7 @@ export default function HomeView() {
           <div className="masthead__veil" aria-hidden="true" />
           <img
             className="masthead__logo"
-            src="/assets/folder/pop-logo-991.webp"
-            srcSet="/assets/folder/pop-logo-496.webp 496w, /assets/folder/pop-logo-991.webp 991w"
-            sizes="17vw"
+            {...LOGO}
             alt="POP"
             fetchPriority="high"
           />
@@ -277,6 +240,7 @@ export default function HomeView() {
                 '--behind-lift': i ? `var(--behind-lift-${i}, 0)` : 0,
               } as CSSProperties
             }
+            onPointerEnter={() => void warmReader(b.slug, true)}
             onPointerDown={prime}
             onClick={(e) => choose(b.slug, e.currentTarget)}
           >

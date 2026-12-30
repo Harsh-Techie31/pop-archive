@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, type RefObject } from 'react';
+import { onPageReady } from './gate';
 
 /* Silent looping clips inside `ref` play like GIFs, but only while the box is
    on screen (decoders idling off-screen waste battery), and with reduced
@@ -20,12 +21,15 @@ export function useLoopingVideos(ref: RefObject<HTMLElement | null>) {
 
     const still = window.matchMedia('(prefers-reduced-motion: reduce)');
     let inView = false;
+    /* not before the page is on screen: a grid near the top is within reach at
+       once, and its clips (2MB+) took the line from the first screen */
+    let ready = false;
     let timers: number[] = [];
     const sync = () => {
       timers.forEach(clearTimeout);
       timers = [];
       videos.forEach((v, i) => {
-        if (inView && !still.matches) {
+        if (ready && inView && !still.matches) {
           // one decoder at a time, 90ms apart: starting five in the same frame
           // is a visible hitch
           timers.push(window.setTimeout(() => v.play().catch(() => {}), i * 90));
@@ -42,9 +46,14 @@ export function useLoopingVideos(ref: RefObject<HTMLElement | null>) {
       { rootMargin: '150% 0px' },
     );
     io.observe(box);
+    const cancelReady = onPageReady(() => {
+      ready = true;
+      sync();
+    });
     still.addEventListener('change', sync);
     return () => {
       timers.forEach(clearTimeout);
+      cancelReady();
       io.disconnect();
       still.removeEventListener('change', sync);
     };

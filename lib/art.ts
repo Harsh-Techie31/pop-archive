@@ -69,8 +69,15 @@ export function artSrcSet(src: string): string | undefined {
 }
 
 /* how wide the art is drawn: the home card is 1428 of 1512, the reader's turned
-   folder 1443.43 of 1512 */
-export const ART_SIZES = '96vw';
+   folder 1443.43 of 1512 (95.46%). Kept just under that: rounded up to 96vw it
+   came to 1452 on a 1512 window, past the 1444 file, and the browser took the
+   2166 one, nearly three times the download, for 8px. */
+export const ART_SIZES = '95.4vw';
+
+/* The reader's cover: 1090 of 1512 wide, so a 1x screen takes the small file
+   (cut from the full one, a third of the download). */
+export const COVER_SIZES = '72vw';
+export const coverSrcSet = (src: string) => `${src.replace(/\.webp$/, '-1092.webp')} 1092w, ${src} 1792w`;
 
 /* Under this width the reader is a single column with no folder to turn
    (globals.css), so the turn's art is swapped for a 1px gif there and never

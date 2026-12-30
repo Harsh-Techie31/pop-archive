@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { ArtImg } from './Card';
+import { BodyArt } from './CoverArt';
 import Stitch, { OpenStitch } from './Stitch';
 import { OPEN_BOX, OPEN_FILL, OPEN_FILL_AXIS, OPEN_W, SHEET_INSERT, openOutline } from '@/lib/stitch';
 import { NARROW } from '@/lib/art';
@@ -113,7 +113,7 @@ export function CoverBack({ src, children }: { src: string; children?: React.Rea
 function Flat({ src }: { src: string }) {
   return (
     <div className="folder-open__flat">
-      <ArtImg src={src} wideOnly />
+      <BodyArt src={src} />
       <Stitch src={src} square />
     </div>
   );

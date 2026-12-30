@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { onPageReady } from '@/lib/gate';
 
 /* A video playing on the TV set. Layers, back to front:
 
@@ -58,6 +59,47 @@ function cornerMask(aspect: number): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${d}" fill="#fff"/></svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
+
+/* A mask's outline, as how far out it reaches along RAYS directions from the
+   middle (1 is the box's edge). Read off the picture itself, so it follows the
+   TV's art if that is swapped. Two outlines read this way have matching points
+   and can be mixed. */
+const RAYS = 240;
+const ray = (i: number): [number, number] => {
+  const a = (i / RAYS) * 2 * Math.PI;
+  const k = 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))); // onto the box's edge
+  return [Math.cos(a) * k, Math.sin(a) * k];
+};
+async function outline(src: string): Promise<number[]> {
+  const N = 512;
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  const ctx = Object.assign(document.createElement('canvas'), { width: N, height: N }).getContext('2d')!;
+  ctx.drawImage(img, 0, 0, N, N);
+  const px = ctx.getImageData(0, 0, N, N).data;
+  return Array.from({ length: RAYS }, (_, i) => {
+    const [x, y] = ray(i);
+    let last = 0;
+    for (let r = 1; r > 0; r -= 1 / N) {
+      const at = (v: number) => Math.min(N - 1, Math.max(0, Math.floor(((v * r + 1) / 2) * N)));
+      const alpha = px[(at(y) * N + at(x)) * 4 + 3] / 255;
+      // between two samples, where the edge crosses half cover
+      if (alpha >= 0.5) return Math.min(1, r + (alpha > last ? (alpha - 0.5) / (alpha - last) : 0) / N);
+      last = alpha;
+    }
+    return 1;
+  });
+}
+const morph = (a: number[], b: number[], t: number) =>
+  `polygon(${a
+    .map((from, i) => {
+      const r = from + (b[i] - from) * t;
+      const [x, y] = ray(i);
+      return `${(50 + 50 * r * x).toFixed(3)}% ${(50 + 50 * r * y).toFixed(3)}%`;
+    })
+    .join(',')})`;
+
 type Zoom = 'off' | 'in' | 'out';
 
 const boxOf = (el: Element): Box => {
@@ -67,6 +109,14 @@ const boxOf = (el: Element): Box => {
 // the transform that draws an element laid out at `at` as if it were at `to`
 const drawAt = (at: Box, to: Box) =>
   `translate(${to.left - at.left}px, ${to.top - at.top}px) scale(${to.width / at.width}, ${to.height / at.height})`;
+/* The box shrinks from the video's proportions to the glass's, which squeezes
+   what is in it. This is the scale that undoes the squeeze for a picture of
+   proportions `own` (object-fit: cover in both), so it lands on exactly what
+   the set shows, and nothing snaps when the box is put back. */
+const unsqueeze = (at: Box, now: Box, own: number): [number, number] => {
+  const k = Math.max(now.width, now.height * own) / Math.max(at.width, at.height * own);
+  return [(k * at.width) / now.width, (k * at.height) / now.height];
+};
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -145,6 +195,16 @@ export default function TvPlayer({
   const [box, setBox] = useState<Box | null>(null);
   const [ready, setReady] = useState(false); // the controls, once it has finished growing
   const [muted, setMuted] = useState(false);
+  /* Pressed play but no picture yet, or stopped mid-way for more of the video:
+     a ring turns over it. The cover stays up, and the sound off, until the
+     first frame is really on screen. "play" fires on the press, long before
+     there is anything to show, and dropping the cover on it left a black
+     screen on a slow line. */
+  const [waiting, setWaiting] = useState(false);
+  const pictured = useRef(false);
+  /* the video is only fetched once the page itself is in */
+  const [fetchVideo, setFetchVideo] = useState(false);
+  useEffect(() => onPageReady(() => setFetchVideo(true)), []);
   /* awake: the pointer moved over the picture lately. While it plays, the
      bar shows only then; paused (or on the cover) it always shows */
   const [awake, setAwake] = useState(true);
@@ -161,12 +221,14 @@ export default function TvPlayer({
     raf: 0,
     readyTimer: 0,
     baseY: 0, // where the page was when it opened
+    shapes: null as [number[], number[]] | null, // the outlines it morphs between as it closes
     byKeyboard: false, // opened with Enter/Space on the TV, so focus follows it
   });
 
   const play = useCallback(function play() {
     const v = video.current;
     if (!v) return;
+    if (!pictured.current) v.volume = 0; // until picture() below
     /* a pause before playback has begun rejects this promise — expected */
     v.play().catch((err: DOMException) => {
       // the browser wouldn't allow sound without a click: play it muted instead
@@ -177,9 +239,30 @@ export default function TvPlayer({
         return;
       }
       if (err?.name !== 'AbortError') console.warn('TV video could not play:', err);
+      setWaiting(false);
       setState(v.currentTime > 0 ? 'paused' : 'cover');
     });
   }, []);
+
+  /* the first frame is up: cover off, sound on, together */
+  const picture = useCallback(() => {
+    const v = video.current;
+    if (!v || pictured.current || v.paused) return;
+    pictured.current = true;
+    v.volume = 1;
+    setWaiting(false);
+    setState('playing');
+  }, []);
+  const onPlay = () => {
+    const v = video.current;
+    if (!v) return;
+    if (pictured.current) {
+      setState('playing');
+      return;
+    }
+    setWaiting(true);
+    v.requestVideoFrameCallback?.(picture); // onTimeUpdate covers browsers without it
+  };
 
   const zoomIn = useCallback(
     (byKeyboard = false) => {
@@ -197,7 +280,15 @@ export default function TvPlayer({
       st.target = target;
       st.baseY = window.scrollY;
       lift(s, target);
-      s.style.setProperty('--corner-mask', cornerMask(target.width / target.height));
+      const corners = cornerMask(target.width / target.height);
+      s.style.setProperty('--corner-mask', corners);
+      if (ZOOM_LOOK === 'clean') {
+        st.shapes = null;
+        // read now, while there is time, for the close
+        Promise.all([outline(corners.slice(5, -2)), outline('/assets/ui/tv-screen.webp')])
+          .then((o) => (st.shapes = o))
+          .catch(() => {}); // it closes with the plain corners, then
+      }
       const still = reduced();
       st.anim = still
         ? s.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: EASE })
@@ -227,15 +318,30 @@ export default function TvPlayer({
     setReady(false);
     const v = video.current;
     /* closed is closed: back to the start and the cover, so the next click
-       plays it from the beginning */
+       plays it from the beginning. The rewind waits until it has landed (done):
+       its first frame is an empty one, and it flashed up as the close began.
+       The cover fades in over the frame it stopped on instead. */
     if (v) {
       if (!v.paused) v.pause();
-      v.currentTime = 0;
+      pictured.current = false;
+      setWaiting(false);
       setState('cover');
     }
     const target = st.target;
+    const pictures = [...s.querySelectorAll<HTMLVideoElement | HTMLImageElement>('.tvplayer__video, .tvplayer__cover')].map((el) => ({
+      el,
+      own:
+        (el instanceof HTMLVideoElement ? el.videoWidth / el.videoHeight : el.naturalWidth / el.naturalHeight) ||
+        target.width / target.height,
+    }));
     const done = () => {
       settle(s);
+      s.classList.remove('is-morphing');
+      s.style.clipPath = '';
+      pictures.forEach(({ el }) => {
+        for (const k of ['inset', 'width', 'height', 'transform'] as const) el.style[k] = '';
+      });
+      if (v) v.currentTime = 0;
       st.anim?.cancel();
       st.anim = null;
       st.mode = 'off';
@@ -243,6 +349,17 @@ export default function TvPlayer({
       setBox(null);
       if (hadFocus) hit.current?.focus({ preventScroll: true });
     };
+    /* Laid out whole, running past the box rather than cropped to it: the glass
+       is wider than the video, and a cover cropped to the video's shape stops
+       short of its sides. Looks the same until it moves. */
+    const uncrop = () =>
+      pictures.forEach(({ el, own }) => {
+        const width = Math.max(target.width, target.height * own);
+        const height = width / own;
+        el.style.inset = `${(target.height - height) / 2}px auto auto ${(target.width - width) / 2}px`;
+        el.style.width = `${width}px`;
+        el.style.height = `${height}px`;
+      });
     // from wherever it is now — mid-grow, if the reader scrolled straight away
     const start = boxOf(s);
     st.anim?.cancel();
@@ -256,18 +373,33 @@ export default function TvPlayer({
     s.style.transform = drawAt(target, start);
     /* frame by frame rather than one animation: the page is usually
        scrolling again, so the set it shrinks into keeps moving */
-    const t0 = performance.now();
+    uncrop();
+    const { shapes } = st;
+    if (shapes) {
+      s.classList.add('is-morphing');
+      s.style.clipPath = morph(shapes[0], shapes[1], 0);
+    }
+    let t0 = 0; // from the first frame drawn, or the time before it is skipped over
     const step = (now: number) => {
+      t0 ||= now;
       const p = Math.min(1, (now - t0) / OUT_MS);
       const e = easeOut(p);
       const end = boxOf(into);
       const mix = (a: number, b: number) => a + (b - a) * e;
-      s.style.transform = drawAt(target, {
+      const at = {
         left: mix(start.left, end.left),
         top: mix(start.top, end.top),
         width: mix(start.width, end.width),
         height: mix(start.height, end.height),
-      });
+      };
+      s.style.transform = drawAt(target, at);
+      for (const { el, own } of pictures) {
+        const [x, y] = unsqueeze(target, at, own);
+        // eased in, so a close half way through the opening doesn't jump
+        el.style.transform = `scale(${mix(1, x)}, ${mix(1, y)})`;
+      }
+      // the plain corners give way to the glass's shape on the way (globals.css)
+      if (shapes) s.style.clipPath = morph(shapes[0], shapes[1], e);
       if (p < 1) st.raf = requestAnimationFrame(step);
       else done();
     };
@@ -458,6 +590,7 @@ export default function TvPlayer({
   const classes = [
     'tvplayer',
     `is-${state}`,
+    waiting && 'is-waiting',
     zoom !== 'off' && `is-zoomed is-zoom-${zoom}`,
     ZOOM_LOOK === 'clean' && 'is-clean',
     posterPlay && 'has-poster-play',
@@ -479,7 +612,7 @@ export default function TvPlayer({
           className="tvplayer__video"
           src={src}
           poster={poster}
-          preload="metadata"
+          preload={fetchVideo ? 'auto' : 'none'}
           playsInline
           onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
           onDurationChange={(e) => setDuration(e.currentTarget.duration || 0)}
@@ -489,14 +622,17 @@ export default function TvPlayer({
             // sought away from the start while stopped: show that frame, not the cover
             if (v.paused && v.currentTime > 0) setState((s) => (s === 'cover' ? 'paused' : s));
           }}
-          onPlay={() => setState('playing')}
+          onPlay={onPlay}
+          onTimeUpdate={(e) => e.currentTarget.currentTime > 0 && picture()}
+          onWaiting={() => setWaiting(true)}
+          onPlaying={() => pictured.current && setWaiting(false)}
           // a pause at the very start is the close rewinding it, so it shows the cover
-          onPause={(e) => !e.currentTarget.ended && setState(e.currentTarget.currentTime > 0 ? 'paused' : 'cover')}
-          onEnded={(e) => {
-            e.currentTarget.currentTime = 0;
-            setState('cover');
-            zoomOut();
+          onPause={(e) => {
+            if (e.currentTarget.ended || z.current.mode === 'out') return; // closing: zoomOut has set the cover
+            setWaiting(false);
+            setState(e.currentTarget.currentTime > 0 ? 'paused' : 'cover');
           }}
+          onEnded={zoomOut}
         />
         <span className="tvplayer__tube" aria-hidden="true" />
         {/* the bar's dark fade, in here rather than on the bar so the
@@ -547,6 +683,8 @@ export default function TvPlayer({
           >
             <img className="tvplayer__mark" src="/assets/ui/play.svg" alt="" aria-hidden="true" draggable={false} />
           </button>
+
+          {waiting && <span className="tvplayer__ring" aria-hidden="true" />}
 
           {/* the bar along the bottom of the picture */}
           <div className="tvplayer__bar">

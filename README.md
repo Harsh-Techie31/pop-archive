@@ -21,6 +21,8 @@ For a production build: `npm run build && npm start`.
 | `lib/art.ts` | Folder artwork, `ART_BOX` offsets, sticker positions on the closed cards |
 | `lib/fit.ts` | Page scale (`--s`) and the home stack's fit to the window height |
 | `lib/transition.ts` | Hands a pick from one page to the next |
+| `lib/gate.ts` | Holds a page unseen until its first screen is loaded, then shows it whole |
+| `lib/warm.ts` | Fetches a page's pictures before it is opened |
 | `lib/turnVars.ts` | Every timing and curve of opening a folder (`TURN_DEFAULTS`) |
 | `lib/useLoopingVideos.ts` | Plays article clips only while on screen, muted, like GIFs |
 | `app/page.tsx` | Home (renders `components/HomeView.tsx`) |
@@ -73,8 +75,11 @@ from the static version still work: the home page redirects them to `/slug`.
 lifts its picture out of the set and grows it to nearly the whole window (600ms), playing with
 sound and a speaker button; scrolling past the TV never does. Scrolling the page, ✕, Esc or
 the dark backdrop stops it and shrinks it back into the set (450ms); so does the video ending.
-Every close rewinds it to the start and the TV to its cover, so each open plays from the
-beginning. Clicking the big picture pauses or resumes it in place. Along its bottom edge is a
+The cover stays up and the sound off until the video's first frame is
+really on screen, with a ring turning meanwhile. Every close rewinds it to the start and the TV to its cover, so each open plays from the
+beginning. It shrinks with its proportions kept and its outline morphing into the glass's (read off
+`tv-screen.webp`, so it follows new TV art), the cover fading in over the frame it stopped on;
+the rewind waits until it has landed. Clicking the big picture pauses or resumes it in place. Along its bottom edge is a
 bar — play / pause, the time, a seek track (click or drag anywhere on it; arrow keys step 5s)
 and sound — that stays up while it is paused and, while it plays, shows when the pointer moves
 over the picture and fades after 2.5s still. The ✕ sits just outside the picture's right edge,
@@ -138,14 +143,18 @@ Per the hand-off, the orange set is itself a recoloured stand-in until the real 
   never over "Archive". On a very short window the front folder shows less, down to
   `FRONT_MIN` (its full summary), before the strips thin down to `STRIP_MIN`.
 
-- **Appearing whole.** On a slow line the page used to build up in pieces (outlines, then the
-  logo, then stickers floating over nothing, then one folder at a time). Now a script in
-  `<head>` (`HOME_GATE` in `app/layout.tsx`) keeps the home view hidden until its fonts and
-  pictures are decoded, then fades it in at once over 360ms (`home-pending` / `home-arriving`
-  in `app/globals.css`). It never waits more than 3s, and only on a fresh load of `/` — going
-  back from a reader is not held. The picked card's cover (only seen in a pick) is left out of
-  the page's first download and filled in once the page is up (`loadCovers()` in
-  `HomeView`), so it doesn't take bandwidth from the folders.
+- **Appearing whole.** On a slow line pages used to build up in pieces (outlines, then the
+  logo, then stickers floating over nothing, then one folder at a time). Now every page that
+  opens without a folder turn — a fresh load of home or an article, Back to home, the browser's
+  back and forward — is held unseen until its first screen's fonts and pictures are decoded,
+  then fades in at once over 360ms (`lib/gate.ts`; `*-pending` / `*-arriving` in
+  `app/globals.css`). If everything is already in memory it just appears. A thin ring shows
+  after 600ms, and it never waits more than 8s. What a page draws from CSS or SVG has no
+  `<img>` to wait for, so it is listed in `readerHidden()` in `lib/warm.ts`: **add new ones there.**
+- **The next page is fetched ahead** (`lib/warm.ts`), once the current one is on screen: from
+  home, each folder in turn (the hovered one first); from an article, its own lower pictures,
+  then home, then the next blog. A pick made before its folder's pictures are in keeps the card
+  standing until they are, for 4s at most.
 
 ## Opening a folder — the rotation
 
@@ -179,7 +188,7 @@ The folder starts turning the instant it's clicked:
   `ReaderShell` starts the turn once the reader has been drawn as well as the settle being
   over (with a cap so it can never hang). Everything the open folder draws — the paper's clip
   and speckle, the grain, the TV, the stickers — is fetched and decoded while the home page
-  sits idle (`warm()` in `HomeView`), and the reader's links (Back, the next blog) only
+  sits idle (`warmReader()` in `lib/warm.ts`), and the reader's links (Back, the next blog) only
   prefetch once the open has finished (`NextCard`, `prefetch={false}` on Back).
 - **The swing reveals a finished page.** As the cover swings off, the paper — clip, stamp,
   Medium row, heading and article — is already there under it, so the cover moving away is
@@ -273,13 +282,16 @@ fixed a measured stall or a wasted download):
   WebP; PNGs were 4–6× heavier.
 - **Article images get `width`/`height` and `loading="lazy"`** (Article.tsx does this) — the
   size stops the page jumping (and the paper redrawing) when they arrive.
-- **Looping clips use `preload="none"`**; `useLoopingVideos` starts them a screen and a half
+- **Looping clips use `preload="none"`**; `useLoopingVideos` starts them, never before the page is on screen, a screen and a half
   before they scroll in, which is what loads them.
 - **Anything the narrow layout (≤900px) hides is not downloaded there**: wrap its `<img>` in
   `NarrowBlank` (components/Card.tsx), which serves a 1px gif under 900px.
 - **Don't keep hidden copies of the page around** (the pick's copy is built on the press), and
   **only write CSS variables on `:root` when they change** (lib/fit.ts) — every write restyles
   the whole page.
+- **`/assets/` is cached for an hour** (`next.config.ts`), and the old copy may show for up to a
+  day more while a new one is fetched. The names carry no hash, so to make a swapped file show
+  for everyone at once, give it a new name.
 - Fonts are WOFF2.
 - **Never animate `filter`** — it is redrawn on the main thread every frame. The stickers'
   drop shadows are static pre-blurred copies of each sticker (`.sticker__shadow` in

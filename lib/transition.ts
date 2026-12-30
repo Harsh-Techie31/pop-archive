@@ -60,7 +60,15 @@ type Pending = { slug: string } & Handover;
 
 let pending: Pending | null = null;
 
+/* The home page's copy stands in for the picked card until the reader's folder
+   takes over from it, however long the reader took to arrive. */
+let turned: Promise<void> = Promise.resolve();
+let turnBegan = () => {};
+export const whenTurned = () => turned;
+export const markTurned = () => turnBegan();
+
 export function setPending(slug: string, r: DOMRect) {
+  turned = new Promise((r) => (turnBegan = r));
   pending = {
     slug,
     rect: { left: r.left, top: r.top, width: r.width, height: r.height },

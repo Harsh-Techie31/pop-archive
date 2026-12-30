@@ -105,13 +105,28 @@ a{color:inherit;text-decoration:none;}
 
 .view{position:relative;width:100%;}
 
-/* The home page waits, unseen, until its fonts and pictures are in, then
-   arrives whole (app/layout.tsx, components/HomeView.tsx). Without it, it
-   built up in front of the reader in pieces: dashed outlines, then stickers
-   floating on nothing, then one folder at a time. */
-html.home-pending .view--home{opacity:0;}
-html.home-arriving .view--home:not(.view--ghost){animation:home-in 360ms var(--fade-ease) both;}
-@keyframes home-in{from{opacity:0;}}
+/* A page waits, unseen, until what is on its first screen is in, then arrives
+   whole (lib/gate.ts). Without it, it built up in pieces: dashed outlines,
+   then stickers floating on nothing, then one folder at a time. */
+html.home-pending .view--home:not(.view--ghost),
+html.reader-pending .view--reader{opacity:.002;pointer-events:none;} /* not 0, which is never drawn: the drawing would all land on the fade */
+html.home-arriving .view--home:not(.view--ghost),
+html.reader-arriving .view--reader{animation:page-in 360ms var(--fade-ease) both;}
+@keyframes page-in{from{opacity:0;}}
+/* the stickers' landing starts when they can be seen */
+html.reader-pending .view--reader :is(.sticker,.sticker__shadow){animation:none !important;}
+
+/* Waiting: a thin ring, for the page and for the TV. Late on purpose, so a
+   normal load never flashes it. */
+html:is(.home-pending,.reader-pending) body::after,
+.tvplayer__ring{
+  content:'';position:fixed;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;
+  box-sizing:border-box;border-radius:50%;pointer-events:none;
+  border:2px solid rgba(255,255,255,.18);border-top-color:rgba(255,255,255,.8);
+  animation:ring-turn 900ms linear infinite,ring-in 240ms var(--fade-ease) 600ms backwards;
+}
+@keyframes ring-turn{to{transform:rotate(360deg);}}
+@keyframes ring-in{from{opacity:0;}}
 
 /* ─────────────────────────────────────────────── home */
 .view--home{
@@ -1463,6 +1478,9 @@ html.home-arriving .view--home:not(.view--ghost){animation:home-in 360ms var(--f
 .tvplayer.is-playing .tvplayer__video{transition-duration:220ms;}
 .tvplayer.is-cover .tvplayer__video{opacity:0;}
 .tvplayer.is-paused .tvplayer__video{opacity:.5;}
+/* pressed play, no frame yet: the video is drawn under the cover, so the cover
+   comes off a picture and not off black */
+.tvplayer.is-cover.is-waiting .tvplayer__video{opacity:1;}
 
 /* The tube. Grain: a hard black-and-white speck tile, overlaid, jumping to a
    new spot 12 times a second (steps, no glide — film grain doesn't drift).
@@ -1577,7 +1595,14 @@ html.home-arriving .view--home:not(.view--ghost){animation:home-in 360ms var(--f
   opacity:0;transform:scale(1.12);
   transition:opacity 200ms var(--fade-ease),transform 240ms var(--fade-ease);
 }
-.tvplayer:is(.is-paused,.is-cover) .tvplayer__mark{opacity:1;transform:scale(1);}
+.tvplayer:is(.is-paused,.is-cover):not(.is-waiting) .tvplayer__mark{opacity:1;transform:scale(1);}
+/* the ring over the picture (its look is by the page's own, at the top) */
+.tvplayer__ring{
+  position:absolute;width:44px;height:44px;margin:0;translate:-50% -50%;
+  border-width:3px;animation-delay:0s,300ms;
+}
+/* …and round the play button drawn into the cover, while that is what shows */
+.tvplayer.has-poster-play.is-cover .tvplayer__ring{left:51.5%;top:53.5%;width:25%;height:auto;aspect-ratio:1;}
 .paper__body .tvplayer .tvplayer__btn{
   position:absolute;width:40px;height:40px;
   display:flex;align-items:center;justify-content:center;
@@ -1681,6 +1706,14 @@ html.home-arriving .view--home:not(.view--ghost){animation:home-in 360ms var(--f
   -webkit-mask:var(--corner-mask) 0 0/100% 100% no-repeat;
           mask:var(--corner-mask) 0 0/100% 100% no-repeat;
 }
+
+/* On the way back in, its outline is morphed from those corners to the glass's
+   own shape, frame by frame (clip-path, TvPlayer's zoomOut), so it lands as the
+   glass and the shape doesn't snap on the last frame. */
+.tvplayer.is-clean.is-zoom-out .tvplayer__screen--live.is-morphing{-webkit-mask:none;mask:none;}
+/* The cover comes up over the last frame, which stays solid under it:
+   the two cross-fading let the black behind show half way */
+.tvplayer.has-poster-play.is-zoom-out .tvplayer__video{opacity:1;}
 
 /* A poster with its own play button drawn in (posterPlay): it is shown at
    full strength rather than dimmed under the TV's play mark, and the mark

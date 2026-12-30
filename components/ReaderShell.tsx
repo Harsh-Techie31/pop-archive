@@ -6,20 +6,27 @@ import {
   REVEAL_SPAN,
   REVEAL_START,
   clearPending,
+  markTurned,
   peekPending,
   reducedMotion,
   type Handover,
 } from '@/lib/transition';
 import { easeCss, readTurnVars, revealScale, type TurnVars } from '@/lib/turnVars';
+import { firstScreen, holdPage, showPage, takeBoot } from '@/lib/gate';
+import { readerHidden } from '@/lib/warm';
 import { COVER_STRETCH, FOLD_STRETCH, READER_WIDEN, TAB_LABEL_X } from '@/lib/reader';
 
 /* true while the header text is arriving letter by letter (components/GlyphText.tsx) */
 const Revealing = createContext(false);
 export const useRevealing = () => useContext(Revealing);
+/* true when the page was opened from a card, so its folder turns */
+const FromCard = createContext(false);
+export const useFromCard = () => useContext(FromCard);
 
 /* The reader page. Arrived at from a card (home or the next-blog card), it
    turns the open folder out of that card's box and resolves the header text
-   letter by letter while it comes down. Visited directly, it simply appears. */
+   letter by letter while it comes down. Visited directly, it is held until its
+   first screen is loaded and drawn, then appears whole (lib/gate.ts). */
 export default function ReaderShell({ slug, children }: { slug: string; children: React.ReactNode }) {
   const ref = useRef<HTMLElement>(null);
   const [from] = useState<Handover | null>(() => (reducedMotion() ? null : peekPending(slug)));
@@ -28,13 +35,27 @@ export default function ReaderShell({ slug, children }: { slug: string; children
   const [phase, setPhase] = useState<'turn' | 'hold' | 'open' | null>(() => (from ? 'turn' : null));
   const [revealing, setRevealing] = useState(!!from);
 
+  const booted = useRef<boolean | null>(null);
+
   useLayoutEffect(() => {
     clearPending();
     const section = ref.current;
     if (!section) return;
     // into the new view for keyboards and screen readers, without a focus ring on "Back"
     section.focus({ preventScroll: true });
-    if (!from) return;
+    booted.current ??= takeBoot('reader');
+    if (!from) {
+      const show = booted.current ? showPage : holdPage('reader');
+      const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      /* two frames on, the folder and the paper have been measured; and two more
+         once the pictures are in, so they are drawn before the fade starts */
+      void frames()
+        .then(() => firstScreen('.view--reader', 1.1, readerHidden(slug)))
+        .then(frames)
+        .then(show, show);
+      return;
+    }
+    showPage(); // a hold left over from the page before
 
     window.scrollTo(0, 0); // measure from the top, where the page will be
     // set here as well as initially: in development React runs this effect twice,
@@ -72,7 +93,7 @@ export default function ReaderShell({ slug, children }: { slug: string; children
       beats.forEach(clearTimeout);
       stop();
     };
-  }, [from]);
+  }, [from, slug]);
 
   /* locked for all three beats, released whatever ends the sequence */
   useLayoutEffect(() => {
@@ -85,6 +106,7 @@ export default function ReaderShell({ slug, children }: { slug: string; children
   }, [phase]);
 
   return (
+    <FromCard.Provider value={!!from}>
     <Revealing.Provider value={revealing}>
       <section
         ref={ref}
@@ -108,6 +130,7 @@ export default function ReaderShell({ slug, children }: { slug: string; children
         {children}
       </section>
     </Revealing.Provider>
+    </FromCard.Provider>
   );
 }
 
@@ -141,6 +164,7 @@ function spin(
       c.style.transition = 'opacity 300ms cubic-bezier(.22,.61,.36,1)';
       c.style.opacity = '0';
     });
+    markTurned();
     done();
     started();
     return () => {};
@@ -251,6 +275,7 @@ function spin(
         timing,
       ) ?? null;
 
+    markTurned(); // the copy can come down now (HomeView)
     started();
     t = setTimeout(() => {
       anim?.finish(); // lands on 'none' even if the page was throttled in the background
@@ -303,6 +328,7 @@ function spin(
 
   return () => {
     cancelled = true;
+    markTurned();
     clearTimeout(cap);
     clearTimeout(hardCap);
     if (t) clearTimeout(t);
