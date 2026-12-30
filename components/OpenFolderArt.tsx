@@ -113,6 +113,11 @@ export function CoverBack({ src, children }: { src: string; children?: React.Rea
 function Flat({ src }: { src: string }) {
   return (
     <div className="folder-open__flat">
+      {/* the same picture again, under itself, for the shadow it casts on the
+          home page (ReaderShell's spin fades it) */}
+      <div className="folder-open__shade">
+        <BodyArt src={src} />
+      </div>
       <BodyArt src={src} />
       <Stitch src={src} square />
     </div>

@@ -227,8 +227,9 @@ and the article page (2186:83608), at 1512 × 951 — the numbers are in `app/gl
 - **The black bar**: back link, serif title, summary, divider, read time at the frame's positions.
 - **Back to home stays on screen.** It is fixed at its spot on the bar (`components/BackLink.tsx`),
   outside the bar so it can sit above the folder. Once the bar has scrolled out from under it a
-  dark pill fades in behind it, and fades out again back at the top; it steps aside while the
-  TV plays full screen.
+  dark pill fades in behind it, and fades out again back at the top. While the TV plays full
+  screen it stays where it is, dimmed with the rest of the page: the picture is in a popover,
+  drawn over the whole page, so nothing on the page changes for it.
 - **The open folder** is the card's own illustration laid on its side, so its stitching is
   the cards' stitching. The art is 2097 long; a longer article gets more of the art itself
   (`components/OpenFolderArt.tsx`): it's cut just above its bottom edge, a slice of its plain

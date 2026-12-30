@@ -660,8 +660,6 @@ html:is(.home-pending,.reader-pending) body::after,
    over the bar itself (1 during the turn, 3 after it), or the bar's black
    covers it for the swing */
 .view--reader.is-turning .back{z-index:4;}
-/* and it steps aside for the TV played full screen */
-.view--reader:has(.tvplayer.is-zoomed) .back{opacity:0;pointer-events:none;}
 
 .reader__title{
   position:absolute;margin:0;
@@ -744,6 +742,13 @@ html:is(.home-pending,.reader-pending) body::after,
   transform-origin:0 0;
   transform:rotate(90deg) translate(0,-100%);
 }
+/* The home card's own drop shadow (.folder), carried into the turn. At 0.2%
+   rather than 0 until it is wanted, so that it is drawn by then. */
+.folder-open__shade{
+  position:absolute;inset:0;opacity:.002;will-change:opacity;
+  filter:drop-shadow(calc(15px * var(--s)) calc(-9px * var(--s)) calc(12px * var(--s)) rgba(0,0,0,.45));
+}
+.view--reader:not(.is-spinning) .folder-open__shade{display:none;}
 /* ── the cover ────────────────────────────────────────────────────
    The designer's own export, drawn in the settled orientation, so it is NOT in
    __flat's turned space: it sits in the stage's own coordinates, flush with the
@@ -997,7 +1002,12 @@ html:is(.home-pending,.reader-pending) body::after,
 .view--reader.is-turning .folder-sheet{clip-path:inset(-200px -200px -200px calc((882.22 + var(--widen, 0)) * 1px * var(--s)));}
 /* the swap under the cover: starts with the turn, done well before it ends */
 .view--reader.is-spinning .folder-sheet{animation:sheet-under var(--sheet-under-ms,420ms) cubic-bezier(.4,0,.6,1) both;}
-@keyframes sheet-under{from{opacity:0;}to{opacity:1;}}
+/* …and not before the turn (ReaderShell sets data-turn on its first frame). The
+   sheet's outline is a little fuller than the card's, so coming in while the
+   folder still waited under the picked card it showed as a second folder,
+   sticking out round the first. */
+.view--reader.is-spinning:not([data-turn]) .folder-sheet{animation-play-state:paused;}
+@keyframes sheet-under{from{opacity:.002;}to{opacity:1;}}
 
 
 /* the flap, once landed: gone on the frame it lands, over the same pixels */
@@ -1485,10 +1495,13 @@ html:is(.home-pending,.reader-pending) body::after,
 /* The tube. Grain: a hard black-and-white speck tile, overlaid, jumping to a
    new spot 12 times a second (steps, no glide — film grain doesn't drift).
    Scanlines: a 3px pitch of faint dark rules. Vignette: the corners of the
-   glass falling off. Together they put the picture on an old set's tube. */
+   glass falling off. Together they put the picture on an old set's tube.
+   --tube-k (TvPlayer) is how much larger the picture out of the set is laid out
+   than it is in it: drawn that much larger, the specks and the rules are their
+   usual size as it leaves and as it lands, instead of switching in one frame. */
 .tvplayer__tube{
   position:absolute;inset:-50%;z-index:1;pointer-events:none;
-  background:url(/assets/ui/tv-grain.webp) 0 0/calc(128px * var(--s)) auto repeat;
+  background:url(/assets/ui/tv-grain.webp) 0 0/calc(128px * var(--s) * var(--tube-k,1)) auto repeat;
   mix-blend-mode:overlay;opacity:.32;
   animation:tv-grain .5s steps(6) infinite;
 }
@@ -1496,7 +1509,7 @@ html:is(.home-pending,.reader-pending) body::after,
   content:'';position:absolute;inset:0;z-index:1;pointer-events:none;
   background:
     radial-gradient(ellipse 75% 70% at 50% 48%,transparent 58%,rgba(0,0,0,.42) 100%),
-    repeating-linear-gradient(180deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px);
+    repeating-linear-gradient(180deg,rgba(0,0,0,.16) 0 calc(1px * var(--tube-k,1)),transparent calc(1px * var(--tube-k,1)) calc(3px * var(--tube-k,1)));
 }
 @keyframes tv-grain{
   0%{transform:translate(0,0);}
@@ -1566,9 +1579,22 @@ html:is(.home-pending,.reader-pending) body::after,
   position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:.5;
 }
 
-/* everything on the page sits under it: the paper is lifted over the
-   stickers (7) and the clip (4) it normally lies under */
-.paper:has(.tvplayer.is-zoomed){z-index:20;}
+/* Everything on the page sits under it, and nothing on the page changes for it:
+   the backdrop, the picture and its controls are in one popover, which the
+   browser draws over the whole page wherever it is in the document. (The paper
+   used to be lifted over the paperclip and the stickers instead, so those blinked
+   out as the picture left and back in after it had landed.)
+   Closed, the popover is an ordinary box of no size, and the screen is placed by
+   the figure as if it weren't there. */
+.tvplayer__layer{
+  display:block;position:static;inset:auto;
+  width:auto;height:auto;margin:0;padding:0;border:0;
+  background:none;color:inherit;overflow:visible;
+}
+.tvplayer__layer:popover-open{position:fixed;left:0;top:0;width:0;height:0;} /* what is in it is placed on the window */
+.tvplayer__layer::backdrop{display:none;}
+/* browsers without popovers */
+@supports not selector(:popover-open){ .paper:has(.tvplayer.is-zoomed){z-index:20;} }
 
 .tvplayer__backdrop{
   position:fixed;inset:0;z-index:1000;

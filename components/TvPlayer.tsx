@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { onPageReady } from '@/lib/gate';
 
 /* A video playing on the TV set. Layers, back to front:
@@ -187,6 +188,7 @@ export default function TvPlayer({
   const figure = useRef<HTMLElement>(null);
   const screen = useRef<HTMLDivElement>(null);
   const slot = useRef<HTMLDivElement>(null);
+  const layer = useRef<HTMLDivElement>(null); // the picture and what goes with it, over the whole page while open
   const video = useRef<HTMLVideoElement>(null);
   const hit = useRef<HTMLButtonElement>(null);
   const controls = useRef<HTMLDivElement>(null);
@@ -279,7 +281,9 @@ export default function TvPlayer({
       st.mode = 'in';
       st.target = target;
       st.baseY = window.scrollY;
+      layer.current?.showPopover?.();
       lift(s, target);
+      s.style.setProperty('--tube-k', String(target.height / from.height));
       const corners = cornerMask(target.width / target.height);
       s.style.setProperty('--corner-mask', corners);
       if (ZOOM_LOOK === 'clean') {
@@ -336,8 +340,10 @@ export default function TvPlayer({
     }));
     const done = () => {
       settle(s);
+      layer.current?.hidePopover?.(); // in the same frame: it lands in the set, under the clip and the stickers
       s.classList.remove('is-morphing');
       s.style.clipPath = '';
+      s.style.removeProperty('--tube-k');
       pictures.forEach(({ el }) => {
         for (const k of ['inset', 'width', 'height', 'transform'] as const) el.style[k] = '';
       });
@@ -345,8 +351,12 @@ export default function TvPlayer({
       st.anim?.cancel();
       st.anim = null;
       st.mode = 'off';
-      setZoom('off');
-      setBox(null);
+      /* now, not when React gets to it: that was a frame later, and for that
+         frame the landed screen had the open picture's shape — a twitch */
+      flushSync(() => {
+        setZoom('off');
+        setBox(null);
+      });
       if (hadFocus) hit.current?.focus({ preventScroll: true });
     };
     /* Laid out whole, running past the box rather than cropped to it: the glass
@@ -434,6 +444,7 @@ export default function TvPlayer({
       const t = fitBox(st.target.width / st.target.height);
       st.target = t;
       lift(s, t);
+      if (slot.current) s.style.setProperty('--tube-k', String(t.height / slot.current.offsetHeight));
       setBox(t);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -606,6 +617,21 @@ export default function TvPlayer({
       <div ref={slot} className="tvplayer__screen tvplayer__slot" aria-hidden="true">
         {poster && <img className="tvplayer__slot-cover" src={poster} alt="" draggable={false} />}
       </div>
+      {/* The button sits over the screen, not inside it: the screen is masked
+          to the glass's shape, and Safari loses clicks on composited layers
+          (the play mark is one) inside a masked box. It is see-through, so it
+          needs no mask; it only has to cover the same rectangle. */}
+      <button
+        ref={hit}
+        type="button"
+        className="tvplayer__hit"
+        // detail is 0 for a click made with Enter or Space
+        onClick={(e) => zoomIn(e.detail === 0)}
+        aria-label={`Play: ${label}`}
+      >
+        <img className="tvplayer__play" src="/assets/ui/play.svg" alt="" aria-hidden="true" draggable={false} />
+      </button>
+      <div ref={layer} className="tvplayer__layer" popover="manual">
       <div ref={screen} className="tvplayer__screen tvplayer__screen--live">
         <video
           ref={video}
@@ -640,21 +666,6 @@ export default function TvPlayer({
         <span className="tvplayer__scrim" aria-hidden="true" />
         {poster && <img className="tvplayer__cover" src={poster} alt="" aria-hidden="true" draggable={false} />}
       </div>
-      {/* The button sits over the screen, not inside it: the screen is masked
-          to the glass's shape, and Safari loses clicks on composited layers
-          (the play mark is one) inside a masked box. It is see-through, so it
-          needs no mask; it only has to cover the same rectangle. */}
-      <button
-        ref={hit}
-        type="button"
-        className="tvplayer__hit"
-        // detail is 0 for a click made with Enter or Space
-        onClick={(e) => zoomIn(e.detail === 0)}
-        aria-label={`Play: ${label}`}
-      >
-        <img className="tvplayer__play" src="/assets/ui/play.svg" alt="" aria-hidden="true" draggable={false} />
-      </button>
-
       <div className="tvplayer__backdrop" onClick={zoomOut} aria-hidden="true" />
       {zoom === 'in' && box && (
         <div
@@ -745,6 +756,7 @@ export default function TvPlayer({
           </button>
         </div>
       )}
+      </div>
     </figure>
   );
 }

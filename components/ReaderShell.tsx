@@ -200,6 +200,41 @@ function spin(
      buys the time to decode below. */
   stage.style.transform = start;
 
+  /* The cover is stretched less than the card art (it is 200 wider on 880, not
+     on 962), so on its own it is a touch wider than the card's, about its fold.
+     Squeezed from here on, not just from the turn's first frame: until then it
+     stuck out past the picked card in front, as a second folder behind it. */
+  const cover = section.querySelector<HTMLElement>('.folder-cover');
+  const coverStart = `${FOLD_STRETCH / COVER_STRETCH} 1`;
+  if (cover) cover.style.scale = coverStart;
+
+  /* The home card's title is centred on its tab, and how far along that puts it
+     depends on its length; the reader's label has one fixed spot. So the label
+     starts from where the card's title really is (both measured, on screen) and
+     slides to its own spot as the folder turns. The stage is a quarter turn
+     round here: along the screen is down the stage, up the screen is across it. */
+  const label = section.querySelector<HTMLElement>('.sheet__tab');
+  let dx = (TAB_LABEL_X * FOLD_STRETCH - (TAB_LABEL_X + READER_WIDEN)) * s;
+  let dy = 0;
+  const picked = document.querySelector<HTMLElement>('.view--ghost .folder.is-chosen');
+  /* From the home card it keeps the size it had there. The next-blog card is
+     half the size and has no title on its tab, so there it grows with the folder
+     (only the squeeze undone); full size from the start, it ran off the tab. */
+  const labelAt = (dx: number, dy: number, ax: number, ay: number) =>
+    `translate(${dx}px, ${dy}px) rotate(90deg) scale(${picked ? 1 / ay : 1}, ${(picked ? 1 : ay) / ax})`;
+  const title = picked?.querySelector('.folder__title')?.getBoundingClientRect();
+  if (label && title?.width && turn.rotateDeg === 90) {
+    label.style.transform = labelAt(dx, dy, sx, sy);
+    const l = label.getBoundingClientRect();
+    dy += (title.left + title.width / 2 - (l.left + l.width / 2)) / sy;
+    dx -= (title.top + title.height / 2 - (l.top + l.height / 2)) / sx;
+  }
+  if (label) label.style.transform = labelAt(dx, dy, sx, sy);
+  /* The home card casts a shadow and the reader's folder none: it comes along
+     and fades out over the turn, or it would be gone in one frame. */
+  const shade = picked ? section.querySelector<HTMLElement>('.folder-open__shade') : null;
+  if (shade) shade.style.opacity = '1';
+
   /* The cover is already on the folder — it came on with the pick, back on the
      home page — so there is nothing to reveal here, only a bitmap to wait for. */
   const coverArt = section.querySelector<HTMLImageElement>('.folder-cover__art');
@@ -208,11 +243,16 @@ function spin(
   let anim: Animation | null = null;
   let hold: Animation | null = null;
   let squeeze: Animation | null = null;
+  let fade: Animation | null = null;
   let t: ReturnType<typeof setTimeout> | null = null;
 
   const tidy = () => {
     stage.style.transformOrigin = '';
     stage.style.transform = '';
+    if (cover) cover.style.scale = '';
+    if (label) label.style.transform = '';
+    if (shade) shade.style.opacity = '';
+    delete section.dataset.turn;
   };
 
 
@@ -243,23 +283,17 @@ function spin(
       fill: 'both',
     } as const;
     anim = stage.animate([{ transform: start }, { transform: rest }], timing);
+    section.dataset.turn = ''; // the open sheet starts coming in under the cover (globals.css)
+    fade = shade?.animate([{ opacity: 1 }, { opacity: 0 }], timing) ?? null;
 
-    /* The cover is stretched less than the card art (it is 200 wider on 880,
-       not on 962), so on its own it starts a touch narrower, about its fold:
-       then at the first frame it is the card's cover exactly, too. */
-    const cover = section.querySelector<HTMLElement>('.folder-cover');
-    squeeze =
-      cover?.animate([{ scale: `${FOLD_STRETCH / COVER_STRETCH} 1` }, { scale: '1 1' }], timing) ?? null;
+    squeeze = cover?.animate([{ scale: coverStart }, { scale: '1 1' }], timing) ?? null;
 
     /* The tab label is the card's title carried in. The stage grows from
        (sx, sy) to 1, so the label is scaled by the inverse on the same easing —
        its keyframes sit in eased progress, where the stage's scale is linear —
        and stays the size it was on the card the whole way round: its line runs
        along the folder (sy), its glyphs' height across it (sx). It also starts
-       where the card's stretched art puts its title and moves the few px onto
-       the wide folder's tab. */
-    const label = section.querySelector<HTMLElement>('.sheet__tab');
-    const dx = (TAB_LABEL_X * FOLD_STRETCH - (TAB_LABEL_X + READER_WIDEN)) * s;
+       on the card's title (dx, dy above) and moves onto the wide folder's tab. */
     const steps = 16;
     hold =
       label?.animate(
@@ -269,7 +303,7 @@ function spin(
           const ay = sy + (1 - sy) * p;
           return {
             offset: p,
-            transform: `translate(${dx * (1 - p)}px, 0) rotate(90deg) scale(${1 / ay}, ${1 / ax})`,
+            transform: labelAt(dx * (1 - p), dy * (1 - p), ax, ay),
           };
         }),
         timing,
@@ -282,6 +316,7 @@ function spin(
       anim?.cancel();
       hold?.cancel();
       squeeze?.cancel();
+      fade?.cancel();
       tidy();
       done();
     }, turn.rotateMs);
@@ -335,6 +370,7 @@ function spin(
     anim?.cancel();
     hold?.cancel();
     squeeze?.cancel();
+    fade?.cancel();
     tidy();
   };
 }

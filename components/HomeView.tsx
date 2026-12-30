@@ -10,6 +10,8 @@ import { reducedMotion, setPending, whenTurned } from '@/lib/transition';
 import { exitSpan, readTurnVars, settleCssVars } from '@/lib/turnVars';
 import { CardArt, CardCover, StickerLayer } from './Card';
 
+const LINES = '.folder__dek, .folder__read'; // a card's summary, up on hover
+
 export default function HomeView() {
   const router = useRouter();
   const main = useRef<HTMLElement>(null);
@@ -82,9 +84,10 @@ export default function HomeView() {
      (components/ReaderShell.tsx), out of the box it has been sitting in.
 
      The reader is a different page, so the home page is copied as it stands
-     and floated over the reader while the others leave. Whatever hover had
-     moved the cards to is pinned first; without that, the click drops the
-     hover and every card snaps back to rest before setting off. */
+     and floated over the reader while the others leave. As it stands means
+     wherever each card is right now: a click often lands while the hover is
+     still raising it, and pinning the copy to where the hover was heading made
+     every card jump there, with the turn then starting from somewhere else. */
   function choose(slug: string, node: HTMLElement) {
     if (busy.current || !main.current) return;
     if (reducedMotion()) {
@@ -97,10 +100,15 @@ export default function HomeView() {
 
     const cards = [...main.current.querySelectorAll<HTMLElement>('.folder')];
     const hovered = cards.map((c) => c.matches(':hover') || c.matches(':focus-visible'));
-    cards.forEach((c) =>
-      c.style.setProperty('--lift', getComputedStyle(c).getPropertyValue('--lift').trim() || '0px'),
+    const lifts = cards.map((c) => new DOMMatrix(getComputedStyle(c).transform).m42); // mid-rise included
+    // the summary, likewise, however much of it is up
+    const words = cards.map((c) =>
+      [...c.querySelectorAll<HTMLElement>(LINES)].map((el) => {
+        const { opacity, transform } = getComputedStyle(el);
+        return { opacity, transform };
+      }),
     );
-    const from = node.getBoundingClientRect(); // after the pinning: the turn begins exactly here
+    const from = node.getBoundingClientRect(); // the turn begins exactly here
 
     const turn = readTurnVars();
     const ghost = ghostRef.current ?? makeGhost(main.current, 'ghost');
@@ -114,7 +122,8 @@ export default function HomeView() {
     for (const [k, v] of Object.entries(settleCssVars(turn))) ghost.style.setProperty(k, v);
     const ghostCards = [...ghost.querySelectorAll<HTMLElement>('.folder')];
     ghostCards.forEach((c, i) => {
-      c.style.setProperty('--lift', cards[i].style.getPropertyValue('--lift'));
+      c.style.setProperty('--lift', `${lifts[i]}px`);
+      c.querySelectorAll<HTMLElement>(LINES).forEach((el, k) => Object.assign(el.style, words[i][k]));
       c.classList.toggle('is-hover', hovered[i]);
       c.classList.toggle('is-chosen', i === pickedAt);
       c.classList.toggle('is-front', i < pickedAt); // index 0 is the front folder
