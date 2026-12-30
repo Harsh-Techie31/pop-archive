@@ -80,7 +80,7 @@ export function renderBlock(bl: Block, i: number) {
     case 'bento':
       return <BentoGrid key={i} clips={bl.clips} label={bl.label} />;
     case 'tvVideo':
-      return <TvPlayer key={i} src={bl.src} poster={bl.poster} label={bl.label} />;
+      return <TvPlayer key={i} src={bl.src} poster={bl.poster} posterPlay={bl.posterPlay} label={bl.label} />;
     case 'tv':
       return <Tv key={i} caption={bl.caption} />;
     case 'video':

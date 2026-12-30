@@ -56,7 +56,9 @@ export type Block =
   | { type: 'image'; src: string; alt?: string; caption?: string; onPaper?: boolean; flat?: boolean; tune?: string; width?: number; height?: number }
   | { type: 'tv'; caption?: string }
   /* a video played on the retro TV set (components/TvPlayer.tsx) */
-  | { type: 'tvVideo'; src: string; poster?: string; label: string }
+  /* posterPlay: the poster draws its own play button, so the TV shows it at
+     full strength and leaves its own play mark off while it is up */
+  | { type: 'tvVideo'; src: string; poster?: string; posterPlay?: boolean; label: string }
   /* space held for media that hasn't arrived: drawn as an empty frame the
      size of the coming piece, labelled with what goes there */
   | { type: 'slot'; media: 'image' | 'video'; label: string; ratio?: number }
@@ -593,6 +595,7 @@ export const BLOGS: Blog[] = [
         type: 'tvVideo',
         src: '/assets/media/motion/intro.mp4',
         poster: '/assets/media/motion/intro-cover.webp',
+        posterPlay: true,
         label: 'Motion to Code',
       },
       { type: 'h2', text: 'The 800 decisions' },

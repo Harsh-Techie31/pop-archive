@@ -1423,30 +1423,29 @@ html.home-arriving .view--home:not(.view--ghost){animation:home-in 360ms var(--f
   padding:0 calc(24px * var(--s));
 }
 
-/* ── a video on the retro set (components/TvPlayer.tsx) ─────────────
-   The set's art is cropped to the set (viewBox 121 5 696 588) and fills the
-   column; the screen sits at its own place in it, in percentages of that box:
-   x 148.623 → 791.157, y 33.910 → 519.141. */
+/* ── a video on the TV set (components/TvPlayer.tsx) ─────────────
+   The set's art is cropped to the set (1418 × 1160) and fills the column;
+   the screen sits at its own place in it, in percentages of that box:
+   x 43 → 1373.7, y 55.5 → 1016. */
 /* --tv-scale sizes it against the column: 1 is the full column, the largest
    it goes; smaller sits centred (the TV tuner, components/SizeTuner.tsx) */
 :root{--tv-scale:.61;}
 .paper__body > .tvplayer{
   position:relative;margin:calc(40px * var(--s)) auto;
-  width:calc(100% * min(var(--tv-scale), 1));aspect-ratio:696 / 588;
+  width:calc(100% * min(var(--tv-scale), 1));aspect-ratio:1418 / 1160;
 }
 /* out of reach of the article's own figure rules (full-width, shadowed) */
 .paper__body .tvplayer img{box-shadow:none;max-width:none;}
-.tvplayer__set,.tvplayer__glare{
+.tvplayer__set{
   position:absolute;inset:0;width:100%;height:100%;display:block;
   pointer-events:none;user-select:none;
 }
-.tvplayer__glare{z-index:3;}
 .tvplayer__screen{
   position:absolute;z-index:1;
-  left:3.9688%;top:4.9167%;width:92.3181%;height:82.5222%;
+  left:3.0324%;top:4.7845%;width:93.843%;height:82.802%;
   overflow:hidden;background:#090201;
-  -webkit-mask:url(/assets/ui/tv-screen.svg) 0 0/100% 100% no-repeat;
-          mask:url(/assets/ui/tv-screen.svg) 0 0/100% 100% no-repeat;
+  -webkit-mask:url(/assets/ui/tv-screen.webp) 0 0/100% 100% no-repeat;
+          mask:url(/assets/ui/tv-screen.webp) 0 0/100% 100% no-repeat;
 }
 .paper__body .tvplayer :is(.tvplayer__video,.tvplayer__cover){
   position:absolute;inset:0;width:100%;height:100%;box-shadow:none;
@@ -1499,7 +1498,7 @@ html.home-arriving .view--home:not(.view--ghost){animation:home-in 360ms var(--f
 /* the whole screen is the button; the play mark sits in its middle */
 .tvplayer__hit{
   position:absolute;z-index:2;
-  left:3.9688%;top:4.9167%;width:92.3181%;height:82.5222%;
+  left:3.0324%;top:4.7845%;width:93.843%;height:82.802%;
   border-radius:4%;
   display:flex;align-items:center;justify-content:center;
   padding:0;border:0;background:none;cursor:pointer;
@@ -1548,15 +1547,6 @@ html.home-arriving .view--home:not(.view--ghost){animation:home-in 360ms var(--f
 .paper__body .tvplayer .tvplayer__slot-cover{
   position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:.5;
 }
-/* the set's glass, laid over the screen in the screen's own box (the glare
-   art spans the whole set, x 121 → 817, y 5 → 593; the screen is
-   x 148.623 → 791.157, y 33.910 → 519.141), shown while it is out */
-.paper__body .tvplayer .tvplayer__glare-out{
-  position:absolute;z-index:3;pointer-events:none;
-  left:-4.2991%;top:-5.9580%;width:108.3208%;height:121.1797%;
-  opacity:0;transition:opacity 300ms var(--fade-ease);
-}
-.tvplayer.is-zoom-in:not(.is-clean) .tvplayer__glare-out{opacity:1;}
 
 /* everything on the page sits under it: the paper is lifted over the
    stickers (7) and the clip (4) it normally lies under */
@@ -1598,16 +1588,105 @@ html.home-arriving .view--home:not(.view--ghost){animation:home-in 360ms var(--f
 .paper__body .tvplayer .tvplayer__btn:hover{background:rgba(23,23,23,.92);}
 .paper__body .tvplayer .tvplayer__btn:focus-visible{outline:2px solid #fff;outline-offset:2px;}
 .tvplayer__btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
-.tvplayer__btn--close{top:14px;right:14px;}
-.tvplayer__btn--sound{bottom:14px;right:14px;}
+.tvplayer__btn svg .is-solid{fill:currentColor;stroke:none;}
+/* the ✕ stands just outside the picture's right edge, halfway down it
+   (TvPlayer's fitBox keeps the room for it); narrow screens have none, so it
+   goes back inside, top right */
+.tvplayer__btn--close{top:calc(50% - 20px);left:calc(100% + 14px);}
+@media (max-width:900px){ .tvplayer__btn--close{top:14px;left:auto;right:14px;} }
+
+/* The bar: play / pause, the clock, the seek track and the sound, along the
+   picture's bottom edge. Up whenever it is paused, and while it plays only
+   after the pointer has moved over the picture (TvPlayer's `shown`); the
+   cursor goes with it so nothing sits on the picture. Its dark fade is
+   .tvplayer__scrim, inside the masked screen, so the corners clip it. */
+.tvplayer__bar{
+  position:absolute;left:0;right:0;bottom:0;z-index:1;
+  display:flex;align-items:center;gap:12px;
+  /* in from the sides enough to clear the big smoothed bottom corners */
+  padding:40px 30px 20px;
+  opacity:0;pointer-events:none;
+  transition:opacity 260ms var(--fade-ease);
+}
+.tvplayer__scrim{
+  position:absolute;left:0;right:0;bottom:0;height:140px;z-index:2;
+  background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.55));
+  opacity:0;pointer-events:none;
+  transition:opacity 260ms var(--fade-ease);
+}
+.tvplayer.is-bar-shown .tvplayer__scrim{opacity:1;transition-duration:160ms;}
+/* faded out it still takes presses (once the picture has grown): a press
+   that lands before the bar has woken would otherwise go to the picture
+   behind it and pause instead of seek */
+.tvplayer__controls.is-ready .tvplayer__bar{pointer-events:auto;}
+.tvplayer__controls.is-shown .tvplayer__bar{opacity:1;transition-duration:160ms;}
+.tvplayer__controls.is-ready:not(.is-shown) :is(.tvplayer__toggle,.tvplayer__bar,.tvplayer__bar *){cursor:none;}
+.paper__body .tvplayer .tvplayer__bar .tvplayer__btn{
+  position:relative;flex:none;width:36px;height:36px;
+  background:transparent;
+}
+.paper__body .tvplayer .tvplayer__bar .tvplayer__btn:hover{background:rgba(255,255,255,.14);}
+.tvplayer__time{
+  flex:none;min-width:84px;
+  font:500 13px/1 var(--font-figtree,system-ui),system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;color:rgba(255,255,255,.9);
+}
+/* the track: a tall invisible hit strip around a 4px rail, so it is easy to
+   catch; the rail thickens and the thumb grows under the pointer or a drag */
+.tvplayer__track{
+  --at:0;
+  position:relative;flex:1;height:24px;
+  display:flex;align-items:center;cursor:pointer;touch-action:none;
+  outline:none;
+}
+.tvplayer__rail{
+  position:relative;width:100%;height:4px;border-radius:2px;overflow:hidden;
+  background:rgba(255,255,255,.28);
+  transition:height 140ms var(--ease-soft);
+}
+.tvplayer__fill{
+  position:absolute;inset:0;background:#fff;
+  transform:scaleX(0);transform-origin:0 50%;
+}
+.tvplayer__thumb{
+  position:absolute;top:50%;left:calc(var(--at) * 100%);
+  width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35);
+  transform:scale(.7);transition:transform 140ms var(--ease-soft);
+  pointer-events:none;
+}
+.tvplayer__track:is(:hover,.is-scrubbing,:focus-visible) .tvplayer__rail{height:6px;border-radius:3px;}
+.tvplayer__track:is(:hover,.is-scrubbing,:focus-visible) .tvplayer__thumb{transform:scale(1);}
+.tvplayer__track:focus-visible .tvplayer__thumb{outline:2px solid #fff;outline-offset:2px;}
+
+/* full screen and stopped, the frame stays at full strength so a seek shows
+   just where it landed (in the set it still dims under the play mark) */
+.tvplayer.is-clean.is-zoom-in.is-paused .tvplayer__video{opacity:1;}
 
 /* the clean look (ZOOM_LOOK = 'clean'): the tube fades off as it grows and
    back on as it shrinks, and the glass shape gives way to plain corners */
 .tvplayer.is-clean .tvplayer__screen--live .tvplayer__tube{transition:opacity 450ms var(--fade-ease);}
 .tvplayer.is-clean .tvplayer__screen--live::after{transition:opacity 450ms var(--fade-ease);}
-.tvplayer.is-clean.is-zoom-in .tvplayer__screen--live :is(.tvplayer__tube){opacity:0;transition-duration:600ms;}
+.tvplayer.is-clean.is-zoom-in .tvplayer__screen--live :is(.tvplayer__tube){opacity:0;transition-duration:600ms;animation-play-state:paused;}
 .tvplayer.is-clean.is-zoom-in .tvplayer__screen--live::after{opacity:0;transition-duration:600ms;}
-.tvplayer.is-clean.is-zoomed .tvplayer__screen--live{-webkit-mask:none;mask:none;border-radius:12px;}
+/* Out of the set it keeps the glass's own corners and nothing else of it:
+   the screen's four corners, on a plain rectangle — the
+   sides' slant and bulge taken out. They are smoothed (squircle) corners,
+   not circular ones: each runs 79.2 units along its edges at the top and
+   83.5 at the bottom on the 642.5-wide screen, 12.3% / 13.0% of its width.
+   The mask is built in TvPlayer (cornerMask) for the shape the picture is
+   grown to — the video's own — and set as --corner-mask, so the corners keep
+   their proportions; it is inline, so nothing has to load first. */
+.tvplayer.is-clean.is-zoomed .tvplayer__screen--live{
+  -webkit-mask:var(--corner-mask) 0 0/100% 100% no-repeat;
+          mask:var(--corner-mask) 0 0/100% 100% no-repeat;
+}
+
+/* A poster with its own play button drawn in (posterPlay): it is shown at
+   full strength rather than dimmed under the TV's play mark, and the mark
+   stays off while it is up — two triangles a few pixels apart otherwise */
+.tvplayer.has-poster-play.is-cover .tvplayer__cover{opacity:1;}
+.paper__body .tvplayer.has-poster-play.is-cover .tvplayer__play{opacity:0;}
 
 /* the TV (components/Tv.tsx) */
 .paper__body .tv{display:block;width:100%;max-width:calc(620px * var(--s));height:auto;margin:0 auto;overflow:visible;box-shadow:none;}

@@ -69,19 +69,22 @@ from the static version still work: the home page redirects them to `/slug`.
 | Video | `{ type: 'video', src, poster, caption, autoplay: true, loop: true }` |
 | TV | `{ type: 'tv', caption? }` — the retro TV illustration (`components/Tv.tsx`) |
 
-**The TV's zoom** (`components/TvPlayer.tsx`). Every time a downward scroll has the whole TV
-on screen (never scrolling up to it, never on arrival), its picture lifts out of the set and
-grows to nearly the whole window (600ms), with a speaker button — muted, unless the reader has
-turned the sound on. Once it has zoomed it won't again until the TV has been off screen. It is part of the scroll: the
-page stops at the TV and the rest of that scroll's momentum is swallowed (wheel events closer
-than 160ms are one gesture). Clicking the TV does the same with sound. The reader's next
-scroll gesture (a fresh wheel gesture, a new touch, a scroll key), ✕, Esc or the dark
-backdrop stops it and shrinks it back into the set (450ms) while the page scrolls on; so does
-the video ending. Every close rewinds it to the start and the TV to its cover, so each open
-plays from the beginning. Clicking the big picture pauses or resumes it in place.
-With "reduce motion" on it fades instead of zooming. `ZOOM_LOOK` at the top of the file picks
-the look while it is out: `'tv'` (glass shape, grain, scanlines, glare) or `'clean'` (a plain
-rounded picture).
+**The TV's zoom** (`components/TvPlayer.tsx`). Only clicking the TV (or Enter / Space on it)
+lifts its picture out of the set and grows it to nearly the whole window (600ms), playing with
+sound and a speaker button; scrolling past the TV never does. Scrolling the page, ✕, Esc or
+the dark backdrop stops it and shrinks it back into the set (450ms); so does the video ending.
+Every close rewinds it to the start and the TV to its cover, so each open plays from the
+beginning. Clicking the big picture pauses or resumes it in place. Along its bottom edge is a
+bar — play / pause, the time, a seek track (click or drag anywhere on it; arrow keys step 5s)
+and sound — that stays up while it is paused and, while it plays, shows when the pointer moves
+over the picture and fades after 2.5s still. The ✕ sits just outside the picture's right edge,
+halfway down it (inside, top right, on narrow screens). Space and ←/→ work anywhere while it is open. With "reduce motion" on it
+fades instead of zooming. `ZOOM_LOOK` at the top of the file picks the look while it is out:
+`'clean'` (the default: the plain video, no grain, scanlines or glass shape, keeping
+only the glass's smoothed corners — the screen's corners on a straight-sided rectangle,
+built in code for the video's own proportions, which it is shown at whole) or `'tv'` (keeps
+all of it). A `posterPlay: true` poster has its own play button drawn in, so it shows at full
+strength with the TV's play mark off. In the set it always wears the TV look.
 
 Drop images and video into **`public/assets/media/`** and reference them from the site root
 (`/assets/media/…`). `autoplay: true` plays muted with no controls.

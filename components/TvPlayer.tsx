@@ -2,43 +2,62 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-/* A video playing on the retro set ("Video asset.svg"). Layers, back to front:
+/* A video playing on the TV set. Layers, back to front:
 
-     the set (public/assets/ui/tv-set.svg) — cabinet, stand, the black screen
+     the set (public/assets/ui/tv-set.webp) — the cabinet round a dark screen
      the slot: the cover, shown in the set only while the picture is out of it
      the screen: the video, cut to the screen's own rounded shape
-       (tv-screen.svg as a mask), the tube (moving grain, scanlines, vignette),
+       (tv-screen.webp as a mask), the tube (moving grain, scanlines, vignette),
        and the cover frame at 50% until it is played
-     the play button, and the glass glare (tv-glare.svg) over everything
+     the play button over it
 
-   The picture lifts out of the set and plays nearly full screen:
-     · by itself, every time a downward scroll brings the whole TV on screen
-       (never scrolling up to it, never on arrival) — the scroll carries the
-       reader into it: the page stops there and the rest of that scroll's
-       momentum is swallowed while the picture grows. Muted, unless the
-       reader has turned the sound on and left it on
-     · with sound whenever the TV is clicked
-   The reader's next scroll gesture, the ✕, Esc or the backdrop pauses it and
-   shrinks it back into the set; so does the video ending. The screen element
-   itself is what moves (position: fixed, FLIP), so playback never restarts. */
+   Only a click (or Enter / Space) on the TV lifts the picture out of the set
+   and plays it, with sound, nearly full screen; scrolling past it never does.
+   Scrolling the page, the ✕, Esc or the backdrop pauses it and shrinks it back
+   into the set; so does the video ending. The screen element itself is what
+   moves (position: fixed, FLIP), so playback never restarts. */
 
 /* What the picture looks like once it is out of the set. 'tv' keeps the glass
-   shape, grain, scanlines and glare; 'clean' fades them off for a plain
-   rounded picture. */
-const ZOOM_LOOK: 'tv' | 'clean' = 'tv';
+   shape, grain and scanlines; 'clean' fades them off for a plain
+   rounded picture — the video as it is. */
+const ZOOM_LOOK: 'tv' | 'clean' = 'clean';
 
 const IN_MS = 600;
 const OUT_MS = 450;
 const FADE_MS = 250; // reduced motion: a fade instead of the zoom
 const EASE = 'cubic-bezier(.22,.61,.36,1)';
-const DISMISS_PX = 30; // once released, scroll past this and it shrinks back
-/* Wheel events closer together than this are one gesture (a trackpad's
-   momentum arrives as a stream of them); a gap this long means a new one. */
-const GESTURE_GAP_MS = 160;
-const SCROLL_KEYS = new Set([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End']);
+const DISMISS_PX = 30; // scroll the page this far while it is open and it shrinks back
+const IDLE_MS = 2500; // playing, with no pointer movement this long, the controls fade away
+const SEEK_STEP = 5; // seconds, for the arrow keys
+
+const clock = (t: number) => {
+  const s = Math.max(0, Math.floor(t));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
 const NARROW = '(max-width: 900px)';
 
 type Box = { left: number; top: number; width: number; height: number };
+
+/* The glass's own corners (the screen's, the sides' slant and bulge taken
+   out), drawn for a box of any proportions. They are smoothed (squircle)
+   corners in the screen's units, 642.534 wide, running 66 along each
+   edge. Built for the shape it is shown at, so the
+   corners keep their own proportions instead of being stretched with it. */
+const SCREEN_W = 642.534;
+function cornerMask(aspect: number): string {
+  const W = SCREEN_W;
+  const H = +(W / aspect).toFixed(3);
+  const t = [66, 34.8, 19.2, 9.6]; // top: run, then the curve's two handles and its midpoint
+  const b = t; // bottom
+  const d = [
+    `M0 ${t[0]}C0 ${t[1]} 0 ${t[2]} ${t[3]} ${t[3]}C${t[2]} 0 ${t[1]} 0 ${t[0]} 0`,
+    `H${W - t[0]}C${W - t[1]} 0 ${W - t[2]} 0 ${W - t[3]} ${t[3]}C${W} ${t[2]} ${W} ${t[1]} ${W} ${t[0]}`,
+    `V${H - b[0]}C${W} ${H - b[1]} ${W} ${H - b[2]} ${W - b[3]} ${H - b[3]}C${W - b[2]} ${H} ${W - b[1]} ${H} ${W - b[0]} ${H}`,
+    `H${b[0]}C${b[1]} ${H} ${b[2]} ${H} ${b[3]} ${H - b[3]}C0 ${H - b[2]} 0 ${H - b[1]} 0 ${H - b[0]}Z`,
+  ].join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${d}" fill="#fff"/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
 type Zoom = 'off' | 'in' | 'out';
 
 const boxOf = (el: Element): Box => {
@@ -51,12 +70,17 @@ const drawAt = (at: Box, to: Box) =>
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/* as large as the window allows at the screen's own proportions, centred */
+/* as large as the window allows at the screen's own proportions, centred.
+   On wide screens the ✕ sits outside the picture's right edge, so the sides
+   keep room for it (both sides, to stay centred). */
+const CLOSE_ROOM = 40 + 14; // the button, and its gap from the picture
 function fitBox(aspect: number): Box {
   const vw = document.documentElement.clientWidth;
   const vh = window.innerHeight;
-  const m = window.matchMedia(NARROW).matches ? 12 : 32;
-  let width = vw - 2 * m;
+  const narrow = window.matchMedia(NARROW).matches;
+  const m = narrow ? 12 : 32;
+  const mx = narrow ? m : m + CLOSE_ROOM;
+  let width = vw - 2 * mx;
   let height = width / aspect;
   if (height > vh - 2 * m) {
     height = vh - 2 * m;
@@ -98,7 +122,18 @@ function settle(el: HTMLElement) {
   });
 }
 
-export default function TvPlayer({ src, poster, label }: { src: string; poster?: string; label: string }) {
+export default function TvPlayer({
+  src,
+  poster,
+  posterPlay = false,
+  label,
+}: {
+  src: string;
+  poster?: string;
+  /* the poster has its own play button drawn in */
+  posterPlay?: boolean;
+  label: string;
+}) {
   const figure = useRef<HTMLElement>(null);
   const screen = useRef<HTMLDivElement>(null);
   const slot = useRef<HTMLDivElement>(null);
@@ -110,26 +145,23 @@ export default function TvPlayer({ src, poster, label }: { src: string; poster?:
   const [box, setBox] = useState<Box | null>(null);
   const [ready, setReady] = useState(false); // the controls, once it has finished growing
   const [muted, setMuted] = useState(false);
+  /* awake: the pointer moved over the picture lately. While it plays, the
+     bar shows only then; paused (or on the cover) it always shows */
+  const [awake, setAwake] = useState(true);
+  const [scrubbing, setScrubbing] = useState(false);
+  const [duration, setDuration] = useState(0);
+  const track = useRef<HTMLDivElement>(null);
+  const fill = useRef<HTMLDivElement>(null);
+  const timeNow = useRef<HTMLSpanElement>(null);
+  const idle = useRef(0);
   const z = useRef({
     mode: 'off' as Zoom,
     target: null as Box | null,
     anim: null as Animation | null,
     raf: 0,
     readyTimer: 0,
-    baseY: 0,
-    /* armed: a downward scroll with the whole TV on screen zooms it. A zoom
-       uses it up, and it comes back once the TV has been off screen, so
-       closing it doesn't open it again on the next little scroll */
-    armed: true,
-    lastY: 0,
-    soundOn: false, // the reader's last word on sound: later passes keep it
+    baseY: 0, // where the page was when it opened
     byKeyboard: false, // opened with Enter/Space on the TV, so focus follows it
-
-    /* held: the page is stopped at the TV until the reader's next gesture */
-    held: false,
-    holdY: 0,
-    hold: () => {},
-    release: () => {},
   });
 
   const play = useCallback(function play() {
@@ -150,20 +182,22 @@ export default function TvPlayer({ src, poster, label }: { src: string; poster?:
   }, []);
 
   const zoomIn = useCallback(
-    (sound: boolean, byKeyboard = false) => {
+    (byKeyboard = false) => {
       const s = screen.current;
       const v = video.current;
       const st = z.current;
       if (!s || !v || st.mode !== 'off') return;
-      st.armed = false;
       st.byKeyboard = byKeyboard;
       const from = boxOf(s);
-      const target = fitBox(from.width / from.height);
+      /* the clean look shows the video whole, at its own proportions; the TV
+         look keeps the glass's, which crops it a little */
+      const own = ZOOM_LOOK === 'clean' && v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 0;
+      const target = fitBox(own || from.width / from.height);
       st.mode = 'in';
       st.target = target;
       st.baseY = window.scrollY;
-      st.hold();
       lift(s, target);
+      s.style.setProperty('--corner-mask', cornerMask(target.width / target.height));
       const still = reduced();
       st.anim = still
         ? s.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: EASE })
@@ -173,9 +207,9 @@ export default function TvPlayer({ src, poster, label }: { src: string; poster?:
       setReady(false);
       window.clearTimeout(st.readyTimer);
       st.readyTimer = window.setTimeout(() => z.current.mode === 'in' && setReady(true), still ? FADE_MS : IN_MS);
-      v.muted = !sound;
-      setMuted(!sound);
-      if (sound) st.soundOn = true;
+      // a click is the go-ahead for sound; play() falls back to muted if refused
+      v.muted = false;
+      setMuted(false);
       play();
     },
     [play],
@@ -187,15 +221,13 @@ export default function TvPlayer({ src, poster, label }: { src: string; poster?:
     const st = z.current;
     if (!s || !into || st.mode !== 'in' || !st.target) return;
     st.mode = 'out';
-    st.release(); // the page scrolls on while it shrinks
     window.clearTimeout(st.readyTimer);
     const hadFocus = !!controls.current?.contains(document.activeElement);
     setZoom('out');
     setReady(false);
     const v = video.current;
-    /* closed is closed: back to the start and the cover, so whichever way it
-       opens next (a click, or the next scroll down onto it) it plays from the
-       beginning */
+    /* closed is closed: back to the start and the cover, so the next click
+       plays it from the beginning */
     if (v) {
       if (!v.paused) v.pause();
       v.currentTime = 0;
@@ -244,89 +276,24 @@ export default function TvPlayer({ src, poster, label }: { src: string; poster?:
 
   useEffect(() => {
     const st = z.current;
-    const turning = () => document.documentElement.hasAttribute('data-turning');
-    const root = document.documentElement;
-
-    /* ── holding the page at the TV ──
-       The zoom usually starts mid-scroll, so the scroll that carried the
-       reader here is still running. It is caught: trackpad momentum (a stream
-       of wheel events) is swallowed, a touch fling is stopped, and anything
-       that still moves the page is put back. The reader's next gesture —
-       a fresh wheel gesture, a new touch, a scroll key — lets go and closes it. */
-    let lastWheel = 0;
-    const onAnyWheel = () => {
-      if (!st.held) lastWheel = performance.now();
-    };
-    const onHeldWheel = (e: WheelEvent) => {
-      const now = performance.now();
-      const gap = now - lastWheel;
-      lastWheel = now;
-      if (gap > GESTURE_GAP_MS) {
-        // a new gesture: let it scroll the page, and close
-        st.release();
-        zoomOut();
-        return;
-      }
-      e.preventDefault();
-    };
-    const onHeldTouch = () => st.release(); // a new touch scrolls the page, and that scroll closes it
-    st.hold = () => {
-      if (st.held) return;
-      st.held = true;
-      st.holdY = window.scrollY;
-      window.addEventListener('wheel', onHeldWheel, { passive: false });
-      window.addEventListener('touchstart', onHeldTouch, { passive: true });
-      // a touch fling can't be cancelled from script; taking the scroll away stops it
-      if (window.matchMedia('(pointer: coarse)').matches) root.style.overflow = 'hidden';
-    };
-    st.release = () => {
-      if (!st.held) return;
-      st.held = false;
-      window.removeEventListener('wheel', onHeldWheel);
-      window.removeEventListener('touchstart', onHeldTouch);
-      root.style.overflow = '';
-      st.baseY = window.scrollY;
-    };
-
-    const wholeOnScreen = () => {
-      const f = figure.current;
-      if (!f) return false;
-      const r = f.getBoundingClientRect();
-      return r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight;
-    };
-    st.lastY = window.scrollY;
+    // scrolling the page while it is open puts it back in the set
     const onScroll = () => {
-      if (turning()) return;
-      if (st.held) {
-        if (Math.abs(window.scrollY - st.holdY) > 1) window.scrollTo(window.scrollX, st.holdY);
-        return;
-      }
-      const y = window.scrollY;
-      const down = y > st.lastY;
-      st.lastY = y;
-      const full = wholeOnScreen();
-      if (!full) st.armed = true;
-      if (st.mode === 'in' && Math.abs(y - st.baseY) > DISMISS_PX) {
-        zoomOut();
-        return;
-      }
-      // scrolling down with the whole set on screen; never scrolling up
-      if (full && down && st.armed && st.mode === 'off' && !document.hidden) {
-        st.armed = false;
-        zoomIn(st.soundOn);
-      }
+      if (st.mode === 'in' && Math.abs(window.scrollY - st.baseY) > DISMISS_PX) zoomOut();
     };
     const onKey = (e: KeyboardEvent) => {
       if (st.mode !== 'in') return;
-      if (e.key === 'Escape') {
-        zoomOut();
-        return;
-      }
-      // a scroll key is a new gesture; Space on a focused button is that button's
-      const onButton = (e.target as HTMLElement | null)?.closest?.('button');
-      if (st.held && SCROLL_KEYS.has(e.key) && !(e.key === ' ' && onButton)) {
-        st.release();
-        zoomOut();
+      const v = video.current;
+      const onControl = (e.target as HTMLElement | null)?.closest?.('button, [role="slider"]');
+      if (e.key === 'Escape') zoomOut();
+      // Space on a focused button is that button's; anywhere else it plays / pauses
+      else if (v && e.key === ' ' && !onControl) {
+        e.preventDefault(); // or it would scroll the page, and that closes it
+        if (v.paused) play();
+        else v.pause();
+      } else if (v && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !onControl) {
+        e.preventDefault();
+        const end = v.duration || 0;
+        v.currentTime = Math.min(Math.max(0, v.currentTime + (e.key === 'ArrowLeft' ? -SEEK_STEP : SEEK_STEP)), end);
       }
     };
     const onResize = () => {
@@ -338,26 +305,139 @@ export default function TvPlayer({ src, poster, label }: { src: string; poster?:
       setBox(t);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('wheel', onAnyWheel, { passive: true });
     window.addEventListener('keydown', onKey);
     window.addEventListener('resize', onResize);
     return () => {
-      st.release();
       window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('wheel', onAnyWheel);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', onResize);
       window.clearTimeout(st.readyTimer);
       cancelAnimationFrame(st.raf);
       st.anim?.cancel();
     };
-  }, [zoomIn, zoomOut]);
+  }, [zoomOut, play]);
+
+  /* ── the bar: where it is in the video ──
+     Painted straight onto the fill and the clock (no re-render a frame):
+     every frame while it plays, and on each seek or pause otherwise. */
+  const paint = useCallback((t: number) => {
+    const v = video.current;
+    const d = v?.duration || 0;
+    const p = d ? Math.min(1, Math.max(0, t / d)) : 0;
+    if (fill.current) fill.current.style.transform = `scaleX(${p})`;
+    if (track.current) {
+      track.current.style.setProperty('--at', String(p));
+      track.current.setAttribute('aria-valuenow', String(Math.round(t)));
+      track.current.setAttribute('aria-valuetext', `${clock(t)} of ${clock(d)}`);
+    }
+    if (timeNow.current) timeNow.current.textContent = clock(t);
+  }, []);
+
+  /* the length is often known before the page is interactive (preload
+     metadata), so its event has been and gone: read it as it opens too */
+  useEffect(() => {
+    const v = video.current;
+    if (zoom === 'in' && v && v.duration) setDuration(v.duration);
+  }, [zoom]);
+
+  useEffect(() => {
+    if (zoom !== 'in' || !ready) return;
+    const v = video.current;
+    if (!v) return;
+    paint(v.currentTime);
+    if (state !== 'playing' || scrubbing) return;
+    let raf = 0;
+    const tick = () => {
+      paint(v.currentTime);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [zoom, ready, state, scrubbing, paint]);
+
+  /* ── showing and hiding it ──
+     Paused, on the cover or mid-drag it stays. Playing, any pointer movement
+     over the picture brings it back and it fades again after IDLE_MS still;
+     the pointer leaving the picture fades it at once. */
+  const wake = useCallback(() => {
+    setAwake(true);
+    window.clearTimeout(idle.current);
+    idle.current = window.setTimeout(() => setAwake(false), IDLE_MS);
+  }, []);
+  const doze = () => {
+    window.clearTimeout(idle.current);
+    setAwake(false);
+  };
+  useEffect(() => {
+    if (zoom === 'in') wake(); // seen as it opens, then out of the way
+    return () => window.clearTimeout(idle.current);
+  }, [zoom, wake]);
+  const shown = state !== 'playing' || awake || scrubbing;
+
+  /* ── scrubbing ──
+     Press anywhere on the track and drag: the picture follows the pointer
+     (fastSeek where there is one — it lands on the nearest keyframe, so a
+     drag stays smooth) and settles exactly where it is let go. */
+  const fractionAt = (clientX: number) => {
+    const r = track.current?.getBoundingClientRect();
+    return r && r.width ? Math.min(1, Math.max(0, (clientX - r.left) / r.width)) : 0;
+  };
+  const seekTo = (t: number, exact: boolean) => {
+    const v = video.current;
+    if (!v) return;
+    if (!exact && typeof v.fastSeek === 'function') v.fastSeek(t);
+    else v.currentTime = t;
+    paint(t);
+  };
+  /* the drag is tracked in a ref as well as state: a quick press and release
+     both arrive before React re-renders, so the state alone would still read
+     "not scrubbing" on the release and skip the exact seek */
+  const dragging = useRef(false);
+  const onScrubDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const d = video.current?.duration;
+    if (!d) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragging.current = true;
+    setScrubbing(true);
+    seekTo(fractionAt(e.clientX) * d, false);
+  };
+  const onScrubMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = video.current?.duration;
+    if (!dragging.current || !d) return;
+    seekTo(fractionAt(e.clientX) * d, false);
+  };
+  const onScrubUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = video.current?.duration;
+    if (!dragging.current) return;
+    dragging.current = false;
+    if (d) seekTo(fractionAt(e.clientX) * d, true);
+    setScrubbing(false);
+    wake();
+  };
+  const onScrubKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const v = video.current;
+    const d = v?.duration;
+    if (!v || !d) return;
+    const to =
+      e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? v.currentTime - SEEK_STEP
+      : e.key === 'ArrowRight' || e.key === 'ArrowUp' ? v.currentTime + SEEK_STEP
+      : e.key === 'Home' ? 0
+      : e.key === 'End' ? d - 0.1
+      : e.key === 'PageDown' ? v.currentTime - d / 10
+      : e.key === 'PageUp' ? v.currentTime + d / 10
+      : null;
+    if (to === null) return;
+    e.preventDefault();
+    seekTo(Math.min(Math.max(0, to), d - 0.1), true);
+    wake();
+  };
 
   // keyboard users land on the controls once it is open
   useEffect(() => {
-    /* only when opened from the keyboard: focus moved by script after a scroll
-       or a click is drawn as keyboard focus (a white ring round the picture),
-       and taking focus mid-scroll isn't the reader's choice anyway */
+    /* only when opened from the keyboard: focus moved by script after a click
+       is drawn as keyboard focus (a white ring round the picture) */
     if (ready && z.current.byKeyboard)
       controls.current?.querySelector<HTMLButtonElement>('.tvplayer__toggle')?.focus({ preventScroll: true });
   }, [ready]);
@@ -373,16 +453,22 @@ export default function TvPlayer({ src, poster, label }: { src: string; poster?:
     if (!v) return;
     v.muted = !v.muted;
     setMuted(v.muted);
-    z.current.soundOn = !v.muted;
   };
 
-  const classes = ['tvplayer', `is-${state}`, zoom !== 'off' && `is-zoomed is-zoom-${zoom}`, ZOOM_LOOK === 'clean' && 'is-clean']
+  const classes = [
+    'tvplayer',
+    `is-${state}`,
+    zoom !== 'off' && `is-zoomed is-zoom-${zoom}`,
+    ZOOM_LOOK === 'clean' && 'is-clean',
+    posterPlay && 'has-poster-play',
+    zoom === 'in' && ready && shown && 'is-bar-shown', // the scrim follows the bar
+  ]
     .filter(Boolean)
     .join(' ');
 
   return (
     <figure ref={figure} className={classes}>
-      <img className="tvplayer__set" src="/assets/ui/tv-set.svg" alt="" aria-hidden="true" draggable={false} />
+      <img className="tvplayer__set" src="/assets/ui/tv-set.webp" alt="" aria-hidden="true" draggable={false} />
       {/* what the set shows while its picture is out of it */}
       <div ref={slot} className="tvplayer__screen tvplayer__slot" aria-hidden="true">
         {poster && <img className="tvplayer__slot-cover" src={poster} alt="" draggable={false} />}
@@ -395,6 +481,14 @@ export default function TvPlayer({ src, poster, label }: { src: string; poster?:
           poster={poster}
           preload="metadata"
           playsInline
+          onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+          onDurationChange={(e) => setDuration(e.currentTarget.duration || 0)}
+          onSeeked={(e) => {
+            const v = e.currentTarget;
+            if (!dragging.current) paint(v.currentTime);
+            // sought away from the start while stopped: show that frame, not the cover
+            if (v.paused && v.currentTime > 0) setState((s) => (s === 'cover' ? 'paused' : s));
+          }}
           onPlay={() => setState('playing')}
           // a pause at the very start is the close rewinding it, so it shows the cover
           onPause={(e) => !e.currentTarget.ended && setState(e.currentTarget.currentTime > 0 ? 'paused' : 'cover')}
@@ -405,9 +499,10 @@ export default function TvPlayer({ src, poster, label }: { src: string; poster?:
           }}
         />
         <span className="tvplayer__tube" aria-hidden="true" />
+        {/* the bar's dark fade, in here rather than on the bar so the
+            screen's own smoothed corners clip it */}
+        <span className="tvplayer__scrim" aria-hidden="true" />
         {poster && <img className="tvplayer__cover" src={poster} alt="" aria-hidden="true" draggable={false} />}
-        {/* the set's glass, carried over the picture while it is out (TV look) */}
-        <img className="tvplayer__glare-out" src="/assets/ui/tv-glare.svg" alt="" aria-hidden="true" draggable={false} />
       </div>
       {/* The button sits over the screen, not inside it: the screen is masked
           to the glass's shape, and Safari loses clicks on composited layers
@@ -418,19 +513,30 @@ export default function TvPlayer({ src, poster, label }: { src: string; poster?:
         type="button"
         className="tvplayer__hit"
         // detail is 0 for a click made with Enter or Space
-        onClick={(e) => zoomIn(true, e.detail === 0)}
+        onClick={(e) => zoomIn(e.detail === 0)}
         aria-label={`Play: ${label}`}
       >
         <img className="tvplayer__play" src="/assets/ui/play.svg" alt="" aria-hidden="true" draggable={false} />
       </button>
-      <img className="tvplayer__glare" src="/assets/ui/tv-glare.svg" alt="" aria-hidden="true" draggable={false} />
 
       <div className="tvplayer__backdrop" onClick={zoomOut} aria-hidden="true" />
       {zoom === 'in' && box && (
         <div
           ref={controls}
-          className={`tvplayer__controls${ready ? ' is-ready' : ''}`}
-          style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
+          className={['tvplayer__controls', ready && 'is-ready', shown && 'is-shown'].filter(Boolean).join(' ')}
+          style={
+            {
+              left: box.left,
+              top: box.top,
+              width: box.width,
+              height: box.height,
+            } as React.CSSProperties
+          }
+          onPointerMove={wake}
+          onPointerDown={wake}
+          onPointerLeave={() => !dragging.current && doze()}
+          // keyboard focus on a control keeps the bar up while it plays
+          onFocus={wake}
         >
           {/* not masked, unlike the screen under it, so Safari keeps its clicks */}
           <button
@@ -441,20 +547,62 @@ export default function TvPlayer({ src, poster, label }: { src: string; poster?:
           >
             <img className="tvplayer__mark" src="/assets/ui/play.svg" alt="" aria-hidden="true" draggable={false} />
           </button>
+
+          {/* the bar along the bottom of the picture */}
+          <div className="tvplayer__bar">
+            <button
+              type="button"
+              className="tvplayer__btn tvplayer__btn--play"
+              onClick={togglePlay}
+              aria-label={state === 'playing' ? 'Pause' : 'Play'}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                {state === 'playing' ? (
+                  <path className="is-solid" d="M7 5h3.2v14H7zM13.8 5H17v14h-3.2z" />
+                ) : (
+                  <path className="is-solid" d="M8 5.2v13.6a.6.6 0 0 0 .9.5l10.4-6.8a.6.6 0 0 0 0-1L8.9 4.7a.6.6 0 0 0-.9.5z" />
+                )}
+              </svg>
+            </button>
+            <span className="tvplayer__time">
+              <span ref={timeNow}>0:00</span> / {clock(duration)}
+            </span>
+            <div
+              ref={track}
+              className={`tvplayer__track${scrubbing ? ' is-scrubbing' : ''}`}
+              role="slider"
+              tabIndex={0}
+              aria-label="Seek"
+              aria-valuemin={0}
+              aria-valuemax={Math.round(duration)}
+              onPointerDown={onScrubDown}
+              onPointerMove={onScrubMove}
+              onPointerUp={onScrubUp}
+              onPointerCancel={onScrubUp}
+              onKeyDown={onScrubKey}
+            >
+              <span className="tvplayer__rail" aria-hidden="true">
+                <span ref={fill} className="tvplayer__fill" />
+              </span>
+              <span className="tvplayer__thumb" aria-hidden="true" />
+            </div>
+            <button
+              type="button"
+              className="tvplayer__btn tvplayer__btn--sound"
+              onClick={toggleSound}
+              aria-label={muted ? 'Unmute' : 'Mute'}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 9h4l5-4v14l-5-4H4z" />
+                {muted ? <path d="M16 9l5 6M21 9l-5 6" /> : <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />}
+              </svg>
+            </button>
+          </div>
+
+          {/* outside the picture, just past its right edge */}
           <button type="button" className="tvplayer__btn tvplayer__btn--close" onClick={zoomOut} aria-label="Close video">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="tvplayer__btn tvplayer__btn--sound"
-            onClick={toggleSound}
-            aria-label={muted ? 'Unmute' : 'Mute'}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 9h4l5-4v14l-5-4H4z" />
-              {muted ? <path d="M16 9l5 6M21 9l-5 6" /> : <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />}
             </svg>
           </button>
         </div>
